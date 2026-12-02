@@ -184,8 +184,8 @@ async def lifespan(app: FastAPI):
         if _is_vercel:
             if _cfg.database_url.startswith("sqlite") or "localhost" in _cfg.database_url:
                 raise RuntimeError("DATABASE_URL must point to the existing Neon PostgreSQL database")
-            await init_database(engine, max_attempts=3)
-            await run_startup_migrations(engine)
+            async with engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
             app.state.database_ready = True
             yield
             from app.services.ai.openai_engine import close_openai_client
