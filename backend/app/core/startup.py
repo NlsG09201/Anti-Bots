@@ -67,7 +67,7 @@ def validate_production_settings() -> list[str]:
 
     if "localhost" in settings.database_url or "127.0.0.1" in settings.database_url:
         errors.append(
-            "DATABASE_URL points to localhost — set Neon URL in Render Environment"
+            "DATABASE_URL points to localhost — set the existing Neon URL in Vercel Environment Variables"
         )
 
     redis_tcp_configured = redis_tcp_url_is_configured(
