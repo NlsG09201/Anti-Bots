@@ -16,7 +16,7 @@ function configuredApiHost(configured: string): string | null {
   }
 }
 
-/** Cross-origin API URL breaks HttpOnly refresh cookies (Vercel UI → Render API). */
+/** Keep auth requests on the same-origin Vercel API proxy when possible; long-running calls may use the direct Vercel API URL. */
 function mustUseSameOriginProxy(hostname: string, configured: string): boolean {
   if (isLocalHost(hostname)) return false;
   const apiHost = configuredApiHost(configured);
