@@ -166,8 +166,7 @@ async def lifespan(app: FastAPI):
 
     invalidate_settings_cache()
     _is_vercel = os.getenv("VERCEL", "").lower() in ("1", "true")
-    if not _is_vercel:
-        run_startup_checks()
+    run_startup_checks()
     logger.info(
         "starting_application",
         env=get_settings().app_env,
