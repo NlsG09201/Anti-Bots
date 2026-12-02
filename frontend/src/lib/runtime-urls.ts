@@ -76,7 +76,7 @@ export function resolveDirectApiBaseUrl(): string {
     if (configured && !isLocalUrl(configured) && configuredHost !== frontendHost) {
       return configured;
     }
-    return "https://anti-bots.onrender.com";
+    return direct || configured || "https://anti-bots-api.vercel.app";
   }
 
   if (configured && !isLocalUrl(configured)) {
@@ -84,7 +84,7 @@ export function resolveDirectApiBaseUrl(): string {
   }
 
   const proxied = resolveApiBaseUrl();
-  return proxied && !isLocalUrl(proxied) ? proxied : "https://anti-bots.onrender.com";
+  return proxied && !isLocalUrl(proxied) ? proxied : "https://anti-bots-api.vercel.app";
 }
 
 export function resolveWsBaseUrl(): string {
