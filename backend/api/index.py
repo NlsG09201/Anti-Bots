@@ -6,8 +6,8 @@ from app.main import app
 class StripVercelEntrypointPrefix:
     """Restore the original FastAPI path after Vercel's internal rewrite."""
 
-    def __init__(self, application):
-        self.application = application
+    def __init__(self, app):
+        self.app = app
 
     async def __call__(self, scope, receive, send):
         if scope["type"] in ("http", "websocket"):
@@ -21,7 +21,7 @@ class StripVercelEntrypointPrefix:
                 if raw_path and raw_path.startswith(prefix.encode("ascii")):
                     raw_path = raw_path[len(prefix):] or b"/"
                     scope["raw_path"] = raw_path
-        await self.application(scope, receive, send)
+        await self.app(scope, receive, send)
 
 
 # Vercel rewrites /<original-path> to /api/index/<original-path>.
