@@ -1,4 +1,4 @@
-"""Viewer Flow Intelligence — schemas (Kick / YouTube / TikTok)."""
+"""Viewer Flow Intelligence — schemas (Twitch / Kick / YouTube / TikTok)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-PlatformName = Literal["kick", "youtube", "tiktok"]
+PlatformName = Literal["twitch", "kick", "youtube", "tiktok"]
 FlowEventKind = Literal[
     "viewer_pulse",
     "viewer_join",
