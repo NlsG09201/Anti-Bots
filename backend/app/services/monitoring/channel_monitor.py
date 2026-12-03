@@ -365,6 +365,7 @@ class ChannelMonitorService:
         irc_duration: float = 55.0,
     ) -> Dict[str, Any]:
         stream = await sync_stream_live_status(self.db, stream)
+        await self._record_viewer_flow(stream)
         meta = dict(stream.settings or {})
         login = meta.get("login") or stream.channel_name.lower()
 
