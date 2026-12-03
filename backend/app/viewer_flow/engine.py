@@ -210,22 +210,24 @@ class ViewerFlowEngine:
     async def build_overview(self, tenant_id: str) -> ViewerFlowOverview:
         if not self.enabled:
             return ViewerFlowOverview(enabled=False, tenant_id=tenant_id)
+        snapshots_by_stream: Dict[str, ViewerFlowStreamSnapshot] = {
+            snapshot.metrics.stream_id: snapshot
+            for snapshot in await self._mongo.list_full_snapshots(tenant_id)
+        }
+        # Merge local hot state over durable snapshots. This keeps the overview
+        # complete when requests are spread across multiple serverless instances.
+        for state in self._tracker.all_for_tenant(tenant_id):
+            snapshots_by_stream[state.stream_id] = analyze_stream(state)
+
         streams_metrics = []
         feed: List[ViewerFlowTimelinePoint] = []
         total_suspicious = 0
         max_threat = 0.0
-
-        live_states = self._tracker.all_for_tenant(tenant_id)
-        if not live_states:
-            stored = await self._mongo.list_snapshots(tenant_id)
-            streams_metrics = stored
-        else:
-            for state in live_states:
-                snap = analyze_stream(state)
-                streams_metrics.append(snap.metrics)
-                total_suspicious += len(snap.suspicious_viewers)
-                max_threat = max(max_threat, snap.metrics.threat_score)
-                feed.extend(snap.timeline[-3:])
+        for snap in snapshots_by_stream.values():
+            streams_metrics.append(snap.metrics)
+            total_suspicious += len(snap.suspicious_viewers)
+            max_threat = max(max_threat, snap.metrics.threat_score)
+            feed.extend(snap.timeline[-3:])
 
         feed.sort(key=lambda x: x.ts, reverse=True)
         return ViewerFlowOverview(
