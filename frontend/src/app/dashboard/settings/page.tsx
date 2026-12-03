@@ -59,7 +59,7 @@ function SettingsContent() {
           : youtubeDetail
       : kickError
         ? kickError === "token_exchange_failed" && kickDetail.toLowerCase().includes("invalid_client")
-          ? "Kick rechazo las credenciales OAuth. En Render, verifica que KICK_CLIENT_ID y KICK_CLIENT_SECRET pertenezcan a la misma app de Kick y que KICK_REDIRECT_URI coincida exactamente con la registrada. Actualiza tambien DEPLOY_RENDER_ENV en GitHub Actions si despliegas las variables desde ahi, y redepliega el backend."
+          ? "Kick rechazo las credenciales OAuth. En Vercel → proyecto anti-bots-api → Settings → Environment Variables, verifica KICK_CLIENT_ID y KICK_CLIENT_SECRET de la misma app de Kick. Registra como Redirect URL exacta: https://anti-bots-api.vercel.app/api/v1/integrations/kick/callback. Luego redepliega el backend."
           : kickDetail
         : searchParams.get("youtube") === "connected"
           ? "YouTube conectado. Live chat y metricas via OAuth."
@@ -393,7 +393,7 @@ function SettingsContent() {
         </div>
         {kickSetup && !kickSetup.credentials_ok && (
           <p className="text-xs text-cyber-warning">
-            Configura KICK_CLIENT_ID en Render. Redirect:{" "}
+            Configura KICK_CLIENT_ID y KICK_CLIENT_SECRET en Vercel (proyecto anti-bots-api). Redirect:{" "}
             <code className="text-cyber-info break-all">{kickSetup.redirect_uri}</code>
           </p>
         )}
