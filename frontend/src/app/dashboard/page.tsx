@@ -11,6 +11,7 @@ import { AdminPanel } from "@/components/soc/AdminPanel";
 import { LiveEventFeed } from "@/components/soc/LiveEventFeed";
 import { PlatformSocPanel } from "@/components/soc/PlatformSocPanel";
 import { KnownBotsPanel } from "@/components/soc/KnownBotsPanel";
+import { BotRegistryPanel } from "@/components/soc/BotRegistryPanel";
 import { PlatformMonitorHealthPanel } from "@/components/soc/PlatformMonitorHealthPanel";
 import { Badge } from "@/components/ui/badge";
 import { useSocData } from "@/hooks/useSocData";
@@ -82,6 +83,8 @@ export default function SocDashboardPage() {
         detections={tbiDetections}
         loading={tbiLoading}
       />
+
+      <BotRegistryPanel />
 
       <PlatformMonitorHealthPanel overview={pmhOverview} loading={pmhLoading} />
 
