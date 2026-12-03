@@ -2143,7 +2143,7 @@ export interface ReviewOptimizationResult {
 
 export interface ViewerFlowMetrics {
   stream_id: string;
-  platform: "kick" | "youtube" | "tiktok";
+  platform: "twitch" | "kick" | "youtube" | "tiktok";
   channel_name?: string;
   is_live?: boolean;
   viewers_current?: number;
