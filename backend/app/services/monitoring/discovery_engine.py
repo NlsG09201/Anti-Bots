@@ -52,10 +52,15 @@ class LiveDiscoveryEngine:
             return 0
 
         async with AsyncSessionLocal() as db:
-            # Select streams for Kick, YouTube, TikTok
+            # Select streams from every platform supported by the unified monitor.
             result = await db.execute(
                 select(Stream).where(
-                    Stream.platform.in_([Platform.KICK, Platform.YOUTUBE, Platform.TIKTOK])
+                    Stream.platform.in_([
+                        Platform.TWITCH,
+                        Platform.KICK,
+                        Platform.YOUTUBE,
+                        Platform.TIKTOK,
+                    ])
                 )
             )
             streams = result.scalars().all()
@@ -268,7 +273,12 @@ class LiveDiscoveryEngine:
             result = await db.execute(
                 select(Stream).where(
                     Stream.is_live == True,
-                    Stream.platform.in_([Platform.KICK, Platform.YOUTUBE, Platform.TIKTOK])
+                    Stream.platform.in_([
+                        Platform.TWITCH,
+                        Platform.KICK,
+                        Platform.YOUTUBE,
+                        Platform.TIKTOK,
+                    ])
                 )
             )
             live_streams = result.scalars().all()
