@@ -760,6 +760,40 @@ export const api = {
         token,
       ),
   },
+  botRegistry: {
+    stats: (token: ApiAuthToken) =>
+      request<BotRegistryStats>("/api/v1/bot-registry/stats", {}, token),
+    search: (
+      token: ApiAuthToken,
+      platform: "twitch" | "kick" | "all" = "all",
+      q = "",
+      limit = 50,
+    ) => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (platform !== "all") params.set("platform", platform);
+      if (q.trim()) params.set("q", q.trim());
+      return request<BotRegistrySearchResult>(
+        `/api/v1/bot-registry?${params.toString()}`,
+        {},
+        token,
+      );
+    },
+    syncTwitchInsights: (token: ApiAuthToken) =>
+      request<{ status: string; platform: string; source: string; synced: number }>(
+        "/api/v1/bot-registry/sync/twitchinsights",
+        { method: "POST" },
+        token,
+      ),
+    registerKick: (
+      token: ApiAuthToken,
+      body: { username: string; bot_type: "service" | "viewbot" | "spam" | "unknown"; confidence: number; evidence: string },
+    ) =>
+      request<{ status: string; platform: string; username: string; source: string }>(
+        "/api/v1/bot-registry/kick",
+        { method: "POST", body: JSON.stringify(body) },
+        token,
+      ),
+  },
   soc: {
     overview: (token: ApiAuthToken) =>
       request<{ stats: DashboardStats; soc: SocOverview }>(
@@ -2256,6 +2290,31 @@ export interface KickBotSettings {
   is_live?: boolean;
   enabled: boolean;
   commands: KickBotCommand[];
+}
+
+export interface BotRegistryStats {
+  total: number;
+  twitch: number;
+  kick: number;
+  sources: { twitchinsights: number; kick_manual_reviewed: number };
+}
+
+export interface BotRegistryEntry {
+  platform: "twitch" | "kick";
+  username: string;
+  source: string;
+  bot_type: string;
+  confidence: number;
+  channel_count: number;
+  last_seen_at?: string | null;
+  evidence?: string | null;
+}
+
+export interface BotRegistrySearchResult {
+  total: number;
+  limit: number;
+  offset: number;
+  items: BotRegistryEntry[];
 }
 
 export interface TwitchBotsOverview {
