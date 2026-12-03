@@ -220,6 +220,7 @@ class ViewerFlowEngine:
             tenant_id=tenant_id,
             streams=streams_metrics,
             global_threat_score=round(max_threat, 2),
+            active_streams=len(streams_metrics),
             active_non_twitch=len(streams_metrics),
             total_suspicious=total_suspicious,
             attack_feed=feed[:25],
