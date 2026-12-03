@@ -99,6 +99,7 @@ class ViewerBotScreeningService:
                 "twitch_insights_matched": 0,
                 "twitch_insights_db_size": 0,
                 "twitchbots_info_matched": 0,
+                "registry_matched": 0,
             }
 
         tenant_id = str(stream.tenant_id) if stream else ""
@@ -128,7 +129,7 @@ class ViewerBotScreeningService:
                     "source": account.source,
                     "needs_ai": False,
                 }
-            elif account.bot_type in ("viewbot", "spam"):
+            elif account.bot_type in ("viewbot", "spam", "viewerlist_bot"):
                 registry_verdicts[account.normalized_username] = {
                     "is_malicious": True,
                     "classification": "known_bot",
