@@ -1,4 +1,4 @@
-"""Viewer Flow Intelligence API — Kick / YouTube / TikTok."""
+"""Viewer Flow Intelligence API — Twitch / Kick / YouTube / TikTok."""
 
 from __future__ import annotations
 
