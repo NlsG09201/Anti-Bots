@@ -75,16 +75,6 @@ async def viewer_flow_stream(
     )
     snap = await engine.get_stream_snapshot(str(stream_id))
     if not snap:
-        await engine.record_viewer_pulse(
-            tenant_id=str(current_user.tenant_id),
-            stream_id=str(stream.id),
-            platform=stream.platform,
-            channel_name=stream.channel_name,
-            viewer_count=stream.viewer_count or 0,
-            is_live=stream.is_live,
-        )
-        snap = await engine.get_stream_snapshot(str(stream_id))
-    if not snap:
         raise HTTPException(status_code=404, detail="No flow data yet")
     return {"enabled": True, **snap.model_dump()}
 
