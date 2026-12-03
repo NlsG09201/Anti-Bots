@@ -47,6 +47,7 @@ class ViewerFlowMongoStore:
             "platform": snapshot.metrics.platform,
             "metrics": snapshot.metrics.model_dump(),
             "suspicious_count": len(snapshot.suspicious_viewers),
+            "snapshot": snapshot.model_dump(),
             "updated_at": datetime.now(timezone.utc),
         }
         await db[COL_SNAPSHOTS].update_one(
@@ -54,6 +55,34 @@ class ViewerFlowMongoStore:
             {"$set": doc},
             upsert=True,
         )
+
+    async def get_snapshot(
+        self, tenant_id: str, stream_id: str
+    ) -> Optional[ViewerFlowStreamSnapshot]:
+        db = await get_mongo_db()
+        if db is None:
+            return None
+        doc = await db[COL_SNAPSHOTS].find_one(
+            {"tenant_id": tenant_id, "stream_id": stream_id}
+        )
+        if not doc:
+            return None
+        stored = doc.get("snapshot")
+        if isinstance(stored, dict):
+            try:
+                return ViewerFlowStreamSnapshot.model_validate(stored)
+            except Exception as exc:
+                logger.warning("viewer_flow_snapshot_restore_failed", error=str(exc)[:150])
+        # Backward compatibility with documents written before full snapshots.
+        metrics = doc.get("metrics")
+        if metrics:
+            try:
+                return ViewerFlowStreamSnapshot(
+                    metrics=ViewerFlowMetrics.model_validate(metrics)
+                )
+            except Exception as exc:
+                logger.warning("viewer_flow_legacy_snapshot_restore_failed", error=str(exc)[:150])
+        return None
 
     async def list_snapshots(self, tenant_id: str) -> List[ViewerFlowMetrics]:
         db = await get_mongo_db()
