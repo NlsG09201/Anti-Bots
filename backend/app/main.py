@@ -30,6 +30,7 @@ from app.api.v1 import (
     live_intelligence,
     powerbi_analytics,
     twitchbots_soc,
+    bot_registry,
     platform_health,
     viewer_flow,
     operations_research,
@@ -393,6 +394,7 @@ app.include_router(streaming_intelligence.router, prefix=API_PREFIX)
 app.include_router(live_intelligence.router, prefix=API_PREFIX)
 app.include_router(powerbi_analytics.router, prefix=API_PREFIX)
 app.include_router(twitchbots_soc.router, prefix=API_PREFIX)
+app.include_router(bot_registry.router, prefix=API_PREFIX)
 app.include_router(platform_health.router, prefix=API_PREFIX)
 app.include_router(viewer_flow.router, prefix=API_PREFIX)
 app.include_router(operations_research.router, prefix=API_PREFIX)
