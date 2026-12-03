@@ -84,6 +84,7 @@ class ViewerFlowOverview(BaseModel):
     tenant_id: str = ""
     streams: List[ViewerFlowMetrics] = Field(default_factory=list)
     global_threat_score: float = 0.0
-    active_non_twitch: int = 0
+    active_streams: int = 0
+    active_non_twitch: int = 0  # Backward compatibility for older clients
     total_suspicious: int = 0
     attack_feed: List[ViewerFlowTimelinePoint] = Field(default_factory=list)
