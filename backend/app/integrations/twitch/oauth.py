@@ -11,7 +11,6 @@ settings = get_settings()
 
 _BAD_REDIRECT_MARKERS = (
     "vhbo",
-    "anti-bots-api",
     "/login",
     "localhost",
     "127.0.0.1",
