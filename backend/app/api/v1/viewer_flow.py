@@ -46,6 +46,33 @@ async def viewer_flow_stream(
     stream = await db.get(Stream, stream_id)
     if not stream or stream.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Stream not found")
+
+    # Vercel/serverless requests cannot rely on a permanently running polling worker.
+    # Refresh the platform live status whenever the dashboard polls this stream.
+    try:
+        from app.services.platforms.registry import get_platform_adapter
+
+        adapter = get_platform_adapter(stream.platform)
+        live = await adapter.fetch_live_status(stream)
+        stream.is_live = bool(live.is_live)
+        stream.viewer_count = int(live.viewer_count or 0)
+        await db.commit()
+    except Exception as exc:
+        logger.warning(
+            "viewer_flow_live_refresh_failed",
+            stream_id=str(stream.id),
+            platform=stream.platform.value,
+            error=str(exc)[:180],
+        )
+
+    await engine.record_viewer_pulse(
+        tenant_id=str(current_user.tenant_id),
+        stream_id=str(stream.id),
+        platform=stream.platform,
+        channel_name=stream.channel_name,
+        viewer_count=int(stream.viewer_count or 0),
+        is_live=bool(stream.is_live),
+    )
     snap = await engine.get_stream_snapshot(str(stream_id))
     if not snap:
         await engine.record_viewer_pulse(
