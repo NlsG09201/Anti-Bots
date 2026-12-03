@@ -46,8 +46,6 @@ async def viewer_flow_stream(
     stream = await db.get(Stream, stream_id)
     if not stream or stream.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Stream not found")
-    if stream.platform == Platform.TWITCH:
-        raise HTTPException(status_code=400, detail="Use Twitch viewers module")
     snap = await engine.get_stream_snapshot(str(stream_id))
     if not snap:
         await engine.record_viewer_pulse(
@@ -126,8 +124,6 @@ async def viewer_flow_scan_stream(
     stream = await db.get(Stream, stream_id)
     if not stream or stream.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Stream not found")
-    if stream.platform == Platform.TWITCH:
-        raise HTTPException(status_code=400, detail="Non-Twitch only")
     sync_result = await PlatformSyncService(db).sync_viewers(stream)
     await engine.record_viewer_pulse(
         tenant_id=str(current_user.tenant_id),
