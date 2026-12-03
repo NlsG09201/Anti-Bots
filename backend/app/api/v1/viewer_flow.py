@@ -72,7 +72,7 @@ async def viewer_flow_stream(
         viewer_count=int(stream.viewer_count or 0),
         is_live=bool(stream.is_live),
     )
-    snap = await engine.get_stream_snapshot(str(stream_id))
+    snap = await engine.get_stream_snapshot(str(stream_id), str(current_user.tenant_id))
     if not snap:
         raise HTTPException(status_code=404, detail="No flow data yet")
     return {"enabled": True, **snap.model_dump()}
@@ -87,7 +87,7 @@ async def viewer_flow_timeline(
 ) -> Dict[str, Any]:
     await _assert_tenant_stream(db, stream_id, current_user.tenant_id)
     engine = get_viewer_flow_engine()
-    snap = await engine.get_stream_snapshot(str(stream_id))
+    snap = await engine.get_stream_snapshot(str(stream_id), str(current_user.tenant_id))
     if not snap:
         return {"timeline": [], "count": 0}
     timeline = snap.timeline[-limit:]
@@ -103,7 +103,7 @@ async def viewer_flow_suspicious(
 ) -> Dict[str, Any]:
     await _assert_tenant_stream(db, stream_id, current_user.tenant_id)
     engine = get_viewer_flow_engine()
-    snap = await engine.get_stream_snapshot(str(stream_id))
+    snap = await engine.get_stream_snapshot(str(stream_id), str(current_user.tenant_id))
     if not snap:
         return {"suspicious": [], "count": 0}
     rows = snap.suspicious_viewers[:limit]
@@ -154,7 +154,7 @@ async def viewer_flow_scan_stream(
         is_live=sync_result.get("is_live", stream.is_live),
     )
     await db.commit()
-    snap = await engine.get_stream_snapshot(str(stream_id))
+    snap = await engine.get_stream_snapshot(str(stream_id), str(current_user.tenant_id))
     return {
         "ok": True,
         "sync": sync_result,
