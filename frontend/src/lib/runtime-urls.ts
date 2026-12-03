@@ -98,6 +98,11 @@ export function resolveWsBaseUrl(): string {
     return configured || "ws://localhost:8000";
   }
 
+  // Vercel Functions do not keep persistent WebSocket connections open.
+  if (window.location.hostname.endsWith(".vercel.app")) {
+    return "";
+  }
+
   if (configured && !isLocalUrl(configured)) {
     return configured;
   }
