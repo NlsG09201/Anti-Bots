@@ -184,6 +184,14 @@ async def lifespan(app: FastAPI):
         if _is_vercel:
             if _cfg.database_url.startswith("sqlite") or "localhost" in _cfg.database_url:
                 raise RuntimeError("DATABASE_URL must point to the existing Neon PostgreSQL database")
+            # Vercel Functions must initialize the application's own schema in
+            # the existing Neon database before auth and API routes can query it.
+            # Import every ORM model so SQLAlchemy metadata is complete, then
+            # create missing tables and apply only the additive startup migrations.
+            from app.infrastructure.database import models as _database_models  # noqa: F401
+
+            await init_database(engine)
+            await run_startup_migrations(engine)
             async with engine.connect() as connection:
                 await connection.execute(text("SELECT 1"))
             app.state.database_ready = True
