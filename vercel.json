@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "cd frontend && npm install",
-  "buildCommand": "cd frontend && npm run build"
+  "installCommand": "if [ \"$VERCEL_PROJECT_NAME\" = \"anti-bots-api\" ]; then pip install -r backend/requirements.txt; else cd frontend && npm install; fi",
+  "buildCommand": "if [ \"$VERCEL_PROJECT_NAME\" = \"anti-bots-api\" ]; then python -m compileall -q backend/app; else cd frontend && npm run build; fi"
 }
