@@ -10,9 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import AnalystUser, get_db
-from app.core.config import get_settings
 from app.core.logging import get_logger
-from app.infrastructure.database.models import Platform, Stream
+from app.infrastructure.database.models import Stream
 from app.services.dashboard.metrics import get_tenant_stream_ids
 from app.viewer_flow.engine import get_viewer_flow_engine
 
@@ -83,8 +82,10 @@ async def viewer_flow_stream(
 async def viewer_flow_timeline(
     stream_id: UUID,
     current_user: AnalystUser,
+    db: AsyncSession = Depends(get_db),
     limit: int = Query(60, ge=1, le=200),
 ) -> Dict[str, Any]:
+    await _assert_tenant_stream(db, stream_id, current_user.tenant_id)
     engine = get_viewer_flow_engine()
     snap = await engine.get_stream_snapshot(str(stream_id))
     if not snap:
@@ -97,8 +98,10 @@ async def viewer_flow_timeline(
 async def viewer_flow_suspicious(
     stream_id: UUID,
     current_user: AnalystUser,
+    db: AsyncSession = Depends(get_db),
     limit: int = Query(40, ge=1, le=100),
 ) -> Dict[str, Any]:
+    await _assert_tenant_stream(db, stream_id, current_user.tenant_id)
     engine = get_viewer_flow_engine()
     snap = await engine.get_stream_snapshot(str(stream_id))
     if not snap:
@@ -157,3 +160,19 @@ async def viewer_flow_scan_stream(
         "sync": sync_result,
         "flow": snap.model_dump() if snap else None,
     }
+
+
+async def _assert_tenant_stream(
+    db: AsyncSession, stream_id: UUID, tenant_id: UUID
+) -> Stream:
+    """Return a stream only when it belongs to the authenticated tenant."""
+    result = await db.execute(
+        select(Stream).where(
+            Stream.id == stream_id,
+            Stream.tenant_id == tenant_id,
+        )
+    )
+    stream = result.scalar_one_or_none()
+    if stream is None:
+        raise HTTPException(status_code=404, detail="Stream not found")
+    return stream
