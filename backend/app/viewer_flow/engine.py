@@ -1,4 +1,4 @@
-"""Viewer Flow Intelligence Engine — Kick / YouTube / TikTok."""
+"""Viewer Flow Intelligence Engine — Twitch / Kick / YouTube / TikTok."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ settings = get_settings()
 
 _ENGINE: Optional["ViewerFlowEngine"] = None
 
-_NON_TWITCH = frozenset({Platform.KICK, Platform.YOUTUBE, Platform.TIKTOK})
+_SUPPORTED_PLATFORMS = frozenset({Platform.TWITCH, Platform.KICK, Platform.YOUTUBE, Platform.TIKTOK})
 
 
 class ViewerFlowEngine:
@@ -79,7 +79,7 @@ class ViewerFlowEngine:
 
     def _platform_name(self, platform: Platform) -> Optional[PlatformName]:
         val = platform.value if hasattr(platform, "value") else str(platform)
-        if val in ("kick", "youtube", "tiktok"):
+        if val in ("twitch", "kick", "youtube", "tiktok"):
             return val  # type: ignore[return-value]
         return None
 
@@ -226,14 +226,14 @@ class ViewerFlowEngine:
         )
 
     async def reconcile_tenant_streams(self, tenant_id: str) -> None:
-        """Load live non-Twitch streams from DB for cold start."""
+        """Load live streams from all supported platforms for cold start."""
         try:
             async with AsyncSessionLocal() as db:
                 result = await db.execute(
                     select(Stream).where(
                         Stream.tenant_id == UUID(tenant_id),
                         Stream.platform.in_(
-                            [Platform.KICK, Platform.YOUTUBE, Platform.TIKTOK]
+                            list(_SUPPORTED_PLATFORMS)
                         ),
                         Stream.is_live.is_(True),
                     )
