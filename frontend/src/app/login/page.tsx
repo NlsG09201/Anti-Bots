@@ -111,7 +111,7 @@ function LoginForm() {
     } catch (err: unknown) {
       if (err instanceof TypeError) {
         setError(
-          "No se puede conectar con la API. Comprueba que Render esté Live, Upstash configurado y redeploy en Vercel.",
+          "No se puede conectar con la API de Vercel. Comprueba que el backend anti-bots-api esté desplegado y que sus variables de entorno y base de datos estén configuradas.",
         );
       } else {
         setError(err instanceof Error ? err.message : "Error de autenticación");
