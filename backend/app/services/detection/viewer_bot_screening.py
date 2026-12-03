@@ -232,7 +232,7 @@ class ViewerBotScreeningService:
         tbi_verdicts = tbi_verdicts or {}
         registry_verdicts = registry_verdicts or {}
 
-        results: Dict[str, Dict[str, Any]] = {
+        results: Dict[str, Dict[str, Any]] = {}
         needs_ai: List[str] = []
 
         for name in usernames:
