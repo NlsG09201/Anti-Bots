@@ -112,6 +112,10 @@ class ViewerFlowEngine:
                 value=snap.metrics.suspicious_growth_score,
                 severity="critical",
             )
+        try:
+            await self._mongo.upsert_snapshot(tenant_id, snap)
+        except Exception as exc:
+            logger.warning("viewer_flow_snapshot_persist_failed", error=str(exc)[:150])
         await self._broadcast_stream(tenant_id, snap)
 
     async def record_platform_event(
@@ -163,6 +167,10 @@ class ViewerFlowEngine:
         if event_type == "stream.offline":
             state.mark_offline()
         snap = analyze_stream(state)
+        try:
+            await self._mongo.upsert_snapshot(tenant_id, snap)
+        except Exception as exc:
+            logger.warning("viewer_flow_snapshot_persist_failed", error=str(exc)[:150])
         await self._broadcast_stream(tenant_id, snap)
 
     async def _broadcast_stream(
@@ -181,15 +189,20 @@ class ViewerFlowEngine:
         )
 
     async def get_stream_snapshot(
-        self, stream_id: str
+        self, stream_id: str, tenant_id: str
     ) -> Optional[ViewerFlowStreamSnapshot]:
         state = self._tracker.get(stream_id)
-        if state:
+        if state and state.tenant_id == tenant_id:
             snap = analyze_stream(state)
+        else:
+            # Serverless instances are ephemeral: restore the last persisted
+            # snapshot when this request lands on a cold or different instance.
+            snap = await self._mongo.get_snapshot(tenant_id, stream_id)
+        if snap:
             for row in snap.suspicious_viewers:
                 if row.username:
                     row.cross_platform_hits = await self._mongo.cross_platform_usernames(
-                        state.tenant_id, row.username
+                        tenant_id, row.username
                     )
             return snap
         return None
