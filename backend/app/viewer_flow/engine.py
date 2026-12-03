@@ -236,7 +236,7 @@ class ViewerFlowEngine:
             streams=streams_metrics,
             global_threat_score=round(max_threat, 2),
             active_streams=len(streams_metrics),
-            active_non_twitch=len(streams_metrics),
+            active_non_twitch=sum(1 for metrics in streams_metrics if metrics.platform != "twitch"),
             total_suspicious=total_suspicious,
             attack_feed=feed[:25],
         )
