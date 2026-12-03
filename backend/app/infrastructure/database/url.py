@@ -9,6 +9,11 @@ def prepare_asyncpg_url(database_url: str) -> tuple[str, dict[str, Any]]:
         return database_url, {}
 
     parsed = urlparse(database_url)
+    # SQLAlchemy defaults to the synchronous psycopg2 driver for
+    # postgresql:// URLs. This application uses create_async_engine and
+    # asyncpg, so normalize Neon connection strings explicitly.
+    if parsed.scheme == "postgresql":
+        parsed = parsed._replace(scheme="postgresql+asyncpg")
     query = dict(parse_qsl(parsed.query, keep_blank_values=True))
     connect_args: dict[str, Any] = {}
 
