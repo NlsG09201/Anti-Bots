@@ -2203,6 +2203,7 @@ export interface ViewerFlowOverview {
   tenant_id?: string;
   streams?: ViewerFlowMetrics[];
   global_threat_score?: number;
+  active_streams?: number;
   active_non_twitch?: number;
   total_suspicious?: number;
   attack_feed?: ViewerFlowTimelinePoint[];
