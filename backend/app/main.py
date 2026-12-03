@@ -94,6 +94,22 @@ async def _run_embedded_arq_worker(settings) -> None:
         await worker.close()
 
 
+async def _sync_twitchinsights_registry_background() -> None:
+    """Persist the public Twitch Insights list after the SQL schema is ready."""
+    from app.api.v1.bot_registry import persist_twitchinsights_registry
+    from app.infrastructure.database.session import AsyncSessionLocal
+
+    try:
+        async with AsyncSessionLocal() as db:
+            count = await persist_twitchinsights_registry(db)
+        logger.info("known_bot_registry_twitch_sync_completed", count=count)
+    except Exception as exc:
+        logger.warning(
+            "known_bot_registry_twitch_sync_failed",
+            error_type=type(exc).__name__,
+        )
+
+
 async def _background_channel_monitor() -> None:
     """Monitorea canales en vivo (IRC + picos de viewers) de forma rotativa."""
     from sqlalchemy import select
@@ -189,8 +205,6 @@ async def lifespan(app: FastAPI):
                 _retry_database_startup(app), name="database_startup_retry"
             )
 
-        from app.integrations.twitchinsights.bot_database import get_twitch_insights_db
-
         if _cfg.mongodb_uri:
             from app.infrastructure.mongodb.startup import ensure_all_mongo_indexes_safe
 
@@ -211,8 +225,8 @@ async def lifespan(app: FastAPI):
                 logger.warning("twitchbots_info_warm_failed", error=str(exc)[:120])
         if app.state.database_ready and _cfg.twitch_insights_enabled:
             background_tasks.create(
-                get_twitch_insights_db().ensure_loaded(),
-                name="twitch_insights_cache_load",
+                _sync_twitchinsights_registry_background(),
+                name="twitch_insights_registry_sync",
             )
         if (
             _cfg.weka_j48_enabled
