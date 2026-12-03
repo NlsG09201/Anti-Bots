@@ -69,7 +69,7 @@ jobs:
           python -m pip install pip-audit
           pip-audit --vulnerability-service osv -r requirements.txt -r requirements-dev.txt
       - name: Lint import graph
-        run: python -c "from app.main import app; print(app.title)"
+        run: python -c "from app.main import app; print(type(app).__name__)"
       - name: Compile Python sources
         run: python -m compileall -q app scripts tests
       - name: Tests
