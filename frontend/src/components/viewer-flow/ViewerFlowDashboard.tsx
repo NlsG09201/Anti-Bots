@@ -101,7 +101,7 @@ export function ViewerFlowDashboard({
             <div>
               <h2 className="text-lg font-bold text-white">Viewer Flow Intelligence</h2>
               <p className="text-xs text-cyber-muted">
-                Kick · YouTube Live · TikTok — flujo, raids, viewbots, engagement
+                Twitch · Kick · YouTube Live · TikTok — flujo, raids, viewbots, engagement
               </p>
             </div>
           </div>
