@@ -67,7 +67,7 @@ def validate_production_settings() -> list[str]:
 
     if "localhost" in settings.database_url or "127.0.0.1" in settings.database_url:
         errors.append(
-            "DATABASE_URL points to localhost — set Neon URL in Render Environment"
+            "DATABASE_URL points to localhost — set the existing Neon URL in Vercel Environment Variables"
         )
 
     redis_tcp_configured = redis_tcp_url_is_configured(
@@ -111,11 +111,9 @@ def run_startup_checks() -> None:
             print(f"startup_validation_failed: {err}", flush=True)
         if settings.is_production:
             print(
-                "Render: open Dashboard -> anti-bots-api -> Environment. Set "
-                "TRUSTED_HOSTS=anti-bots.onrender.com,anti-bots-api.onrender.com "
-                "and set REDIS_URL to the provider's native redis:// or rediss:// URL. "
-                "Upstash REST credentials do not replace REDIS_URL. Update deploy/render.env "
-                "before regenerating deploy/render.import.env; do not import a stale file.",
+                "Vercel: configure TRUSTED_HOSTS with the API deployment host, "
+                "and REDIS_URL with the provider's native redis:// or rediss:// URL. "
+                "Upstash REST credentials do not replace REDIS_URL for Streams, ARQ, or Pub/Sub.",
                 flush=True,
             )
             sys.exit(1)

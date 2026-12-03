@@ -16,7 +16,7 @@ function configuredApiHost(configured: string): string | null {
   }
 }
 
-/** Cross-origin API URL breaks HttpOnly refresh cookies (Vercel UI → Render API). */
+/** Keep auth requests on the same-origin Vercel API proxy when possible; long-running calls may use the direct Vercel API URL. */
 function mustUseSameOriginProxy(hostname: string, configured: string): boolean {
   if (isLocalHost(hostname)) return false;
   const apiHost = configuredApiHost(configured);
@@ -76,7 +76,7 @@ export function resolveDirectApiBaseUrl(): string {
     if (configured && !isLocalUrl(configured) && configuredHost !== frontendHost) {
       return configured;
     }
-    return "https://anti-bots.onrender.com";
+    return direct || configured || "https://anti-bots-api.vercel.app";
   }
 
   if (configured && !isLocalUrl(configured)) {
@@ -84,7 +84,7 @@ export function resolveDirectApiBaseUrl(): string {
   }
 
   const proxied = resolveApiBaseUrl();
-  return proxied && !isLocalUrl(proxied) ? proxied : "https://anti-bots.onrender.com";
+  return proxied && !isLocalUrl(proxied) ? proxied : "https://anti-bots-api.vercel.app";
 }
 
 export function resolveWsBaseUrl(): string {
@@ -96,6 +96,12 @@ export function resolveWsBaseUrl(): string {
 
   if (isLocalHost(window.location.hostname)) {
     return configured || "ws://localhost:8000";
+  }
+
+  // Vercel Functions do not keep persistent WebSocket connections open.
+  // Use the frontend's HTTP polling fallback instead of retrying a dead socket.
+  if (window.location.hostname.endsWith(".vercel.app")) {
+    return "";
   }
 
   if (configured && !isLocalUrl(configured)) {
