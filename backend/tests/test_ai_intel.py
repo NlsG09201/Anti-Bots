@@ -84,3 +84,18 @@ def test_model_registry_uses_tmp_on_vercel(monkeypatch, tmp_path):
     monkeypatch.setenv("TMPDIR", str(tmp_path))
     registry = ModelRegistry()
     assert registry.model_path == tmp_path / "streamshield" / "ai_models"
+
+
+
+def test_model_registry_isolates_tenants(tmp_path, monkeypatch):
+    from app.ai_intel.models.registry import ModelRegistry
+
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.setattr("app.ai_intel.models.registry.settings.ai_model_path", str(tmp_path / "models"))
+    ModelRegistry._tenant_instances.clear()
+    first = ModelRegistry.get_for_tenant("tenant-one")
+    second = ModelRegistry.get_for_tenant("tenant-two")
+    assert first.model_path != second.model_path
+    assert first.model_path.parent == second.model_path.parent
+    assert not first.model_path.exists()
+    assert not second.model_path.exists()
