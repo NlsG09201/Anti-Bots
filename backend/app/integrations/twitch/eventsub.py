@@ -78,6 +78,7 @@ class TwitchEventSubClient:
                 "moderator_user_id": broadcaster_user_id,
             },
             "channel.subscribe": {"broadcaster_user_id": broadcaster_user_id},
+            "channel.raid": {"to_broadcaster_user_id": broadcaster_user_id},
             "stream.online": {"broadcaster_user_id": broadcaster_user_id},
             "stream.offline": {"broadcaster_user_id": broadcaster_user_id},
             "channel.chat.message": {
@@ -154,6 +155,7 @@ class TwitchEventSubClient:
             "stream.online": "1",
             "stream.offline": "1",
             "channel.chat.message": "1",
+            "channel.raid": "1",
         }
 
         payload = {
@@ -213,7 +215,7 @@ class TwitchEventSubClient:
         return {
             "type": subscription_type,
             "event": event,
-            "broadcaster_id": event.get("broadcaster_user_id"),
+            "broadcaster_id": event.get("broadcaster_user_id") or event.get("to_broadcaster_user_id"),
             "user_id": event.get("user_id") or event.get("chatter_user_id"),
             "username": (
                 event.get("user_name")
