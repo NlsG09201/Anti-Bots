@@ -87,6 +87,11 @@ async def update_user_role(
     if not user:
         raise NotFoundError("User")
 
+    if data.role == UserRole.SUPER_ADMIN and user.email.strip().lower() != PRIVILEGED_SUPER_ADMIN_EMAIL:
+        raise ValidationError("Only the configured super-admin identity may hold super_admin")
+    if data.role == UserRole.ADMIN and user.username.strip().casefold() != PRIVILEGED_ADMIN_USERNAME.casefold():
+        raise ValidationError("Only the configured admin identity may hold admin")
+
     user.role = data.role
     await db.flush()
 
