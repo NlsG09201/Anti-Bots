@@ -23,10 +23,11 @@ class TrainingPipeline:
         model_registry: Optional[ModelRegistry] = None,
     ) -> None:
         self._feedback = feedback_store if feedback_store is not None else FeedbackStore()
-        self._registry = model_registry if model_registry is not None else ModelRegistry.get()
+        self._registry = model_registry
 
     async def run(self, *, tenant_id: str, min_samples: int = 30) -> Dict[str, Any]:
         samples = await self._feedback.get_training_samples(tenant_id=tenant_id)
+        registry = self._registry or ModelRegistry.get_for_tenant(tenant_id)
         X, y_bot, y_raid = self._build_dataset(samples)
 
         if len(X) < min_samples:
@@ -49,7 +50,7 @@ class TrainingPipeline:
         # Anomaly — unsupervised
         iso = IsolationForest(contamination=0.1, random_state=42, n_estimators=64)
         iso.fit(X)
-        self._registry.save_model("anomaly", iso)
+        registry.save_model("anomaly", iso)
 
         # Supervised when labels exist
         if sum(y_bot) > 5:
