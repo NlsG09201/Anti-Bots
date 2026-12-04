@@ -126,3 +126,5 @@ StreamModeratorUser = Annotated[
         )
     ),
 ]
+
+SuperAdminUser = Annotated[User, Depends(require_roles(UserRole.SUPER_ADMIN))]
