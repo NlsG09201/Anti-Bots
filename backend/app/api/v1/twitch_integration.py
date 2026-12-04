@@ -33,6 +33,7 @@ logger = get_logger(__name__)
 
 EVENT_TYPES = [
     "channel.follow",
+    "channel.raid",
     "stream.online",
     "stream.offline",
     "channel.chat.message",
