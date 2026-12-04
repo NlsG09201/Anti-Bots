@@ -1,4 +1,4 @@
-"""Human-in-the-loop feedback for model retraining."""
+"""Tenant-isolated human-in-the-loop feedback for model retraining."""
 
 from __future__ import annotations
 
@@ -13,9 +13,17 @@ class FeedbackStore:
     def __init__(self) -> None:
         self._cache = RedisCache(prefix="ss:ai:fb")
 
+    @staticmethod
+    def _tenant_key(tenant_id: str) -> str:
+        normalized = str(tenant_id).strip()
+        if not normalized or len(normalized) > 128:
+            raise ValueError("A valid tenant identifier is required")
+        return f"tenant:{normalized}"
+
     async def record(
         self,
         *,
+        tenant_id: str,
         stream_id: str,
         assessment_id: Optional[str] = None,
         was_true_positive: bool,
@@ -23,7 +31,7 @@ class FeedbackStore:
         classification: str,
         notes: str = "",
     ) -> None:
-        key = "global"
+        key = self._tenant_key(tenant_id)
         samples: List[Dict[str, Any]] = await self._cache.get(key) or []
         samples.append(
             {
@@ -32,15 +40,17 @@ class FeedbackStore:
                 "label": 1 if was_true_positive else 0,
                 "features": features,
                 "classification": classification,
-                "notes": notes,
+                # Notes are capped to avoid unbounded cache growth or sensitive dumps.
+                "notes": notes[:500],
             }
         )
         await self._cache.set(key, samples[-self.MAX_SAMPLES :], ttl=86400 * 30)
 
-    async def get_training_samples(self, limit: int = 2000) -> List[Dict[str, Any]]:
-        samples: List[Dict[str, Any]] = await self._cache.get("global") or []
-        return samples[-limit:]
+    async def get_training_samples(
+        self, *, tenant_id: str, limit: int = 2000
+    ) -> List[Dict[str, Any]]:
+        samples: List[Dict[str, Any]] = await self._cache.get(self._tenant_key(tenant_id)) or []
+        return samples[-max(1, min(limit, self.MAX_SAMPLES)) :]
 
-    async def count(self) -> int:
-        samples = await self.get_training_samples()
-        return len(samples)
+    async def count(self, *, tenant_id: str) -> int:
+        return len(await self.get_training_samples(tenant_id=tenant_id))
