@@ -117,3 +117,30 @@ def test_legitimate_single_raid_is_not_flagged_as_attack():
     assert not signals.get("coordinated_follow_raid_attack")
     assessment = engine._fuse_assessment(signals, events)
     assert assessment.classification == "clean"
+
+
+
+def test_twitch_raid_eventsub_targets_receiving_channel():
+    from app.integrations.twitch.eventsub import TwitchEventSubClient
+
+    condition = TwitchEventSubClient._subscription_condition(
+        "channel.raid", "broadcaster-123"
+    )
+    assert condition == {"to_broadcaster_user_id": "broadcaster-123"}
+
+    parsed = TwitchEventSubClient.parse_event(
+        {
+            "twitch-eventsub-subscription-type": "channel.raid",
+            "twitch-eventsub-message-timestamp": "2026-12-04T12:00:00Z",
+        },
+        {
+            "subscription": {"condition": condition},
+            "event": {
+                "to_broadcaster_user_id": "broadcaster-123",
+                "from_broadcaster_user_id": "raider-456",
+                "viewers": 75,
+            },
+        },
+    )
+    assert parsed["broadcaster_id"] == "broadcaster-123"
+    assert parsed["type"] == "channel.raid"
