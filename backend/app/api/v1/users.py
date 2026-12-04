@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import AdminUser, CurrentUser
+from app.api.dependencies import AdminUser, CurrentUser, SuperAdminUser
 from app.core.exceptions import NotFoundError, ValidationError
 from app.infrastructure.database.models import User, UserRole
 from app.infrastructure.database.session import get_db
@@ -122,6 +122,69 @@ async def update_user_status(
         raise NotFoundError("User")
 
     user.is_active = data.is_active
+    await db.flush()
+
+    return UserListItem(
+        id=user.id,
+        email=user.email,
+        username=user.username,
+        role=user.role,
+        is_active=user.is_active,
+        mfa_enabled=user.mfa_enabled,
+        last_login=user.last_login.isoformat() if user.last_login else None,
+    )
+
+
+# Platform-wide administration is intentionally separate from tenant administration.
+# Only these two verified identities may hold elevated roles.
+PRIVILEGED_SUPER_ADMIN_EMAIL = "nelsondavid1954@gmail.com"
+PRIVILEGED_ADMIN_USERNAME = "NlsGamerTV"
+
+
+@router.get("/platform/all", response_model=List[UserListItem])
+async def list_platform_users(
+    current_user: SuperAdminUser,
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(User).order_by(User.created_at.desc()))
+    users = result.scalars().all()
+    return [
+        UserListItem(
+            id=u.id,
+            email=u.email,
+            username=u.username,
+            role=u.role,
+            is_active=u.is_active,
+            mfa_enabled=u.mfa_enabled,
+            last_login=u.last_login.isoformat() if u.last_login else None,
+        )
+        for u in users
+    ]
+
+
+@router.patch("/platform/{user_id}/role", response_model=UserListItem)
+async def update_platform_user_role(
+    user_id: UUID,
+    data: UpdateRoleRequest,
+    current_user: SuperAdminUser,
+    db: AsyncSession = Depends(get_db),
+):
+    if user_id == current_user.id:
+        raise ValidationError("Cannot change your own role")
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise NotFoundError("User")
+
+    normalized_email = user.email.strip().lower()
+    normalized_username = user.username.strip().casefold()
+    if data.role == UserRole.SUPER_ADMIN and normalized_email != PRIVILEGED_SUPER_ADMIN_EMAIL:
+        raise ValidationError("Only the configured super-admin identity may hold super_admin")
+    if data.role == UserRole.ADMIN and normalized_username != PRIVILEGED_ADMIN_USERNAME.casefold():
+        raise ValidationError("Only the configured admin identity may hold admin")
+
+    user.role = data.role
     await db.flush()
 
     return UserListItem(
