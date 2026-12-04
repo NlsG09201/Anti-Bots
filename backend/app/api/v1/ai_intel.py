@@ -134,7 +134,7 @@ async def trigger_training(current_user: AdminUser):
     try:
         result = await TrainingPipeline().run(tenant_id=str(current_user.tenant_id))
         if result.get("status") == "ok":
-            await AdaptiveLearner().tune_from_feedback()
+            await AdaptiveLearner().tune_from_feedback(tenant_id=str(current_user.tenant_id))
         return result
     except Exception as exc:
         # Keep provider, cache and filesystem details out of public responses.
