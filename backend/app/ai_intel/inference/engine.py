@@ -68,7 +68,10 @@ class InferenceEngine:
         *,
         coordination_score: float = 0.0,
         reputation_penalty: float = 0.0,
+        tenant_id: Optional[str] = None,
     ) -> AIAssessment:
+        if tenant_id:
+            self._registry = ModelRegistry.get_for_tenant(tenant_id)
         t0 = time.perf_counter()
         feats = vector.as_list()
 
