@@ -64,6 +64,7 @@ class RealtimeViewbotEngine:
         "statistical_anomaly": 15.0,
         "ml_anomaly": 18.0,
         "pattern_engine": 20.0,
+        "follow_raid_attack": 20.0,
     }
 
     def __init__(self) -> None:
@@ -274,6 +275,41 @@ class RealtimeViewbotEngine:
         joins = [e for e in events if e.get("event_type") in ("viewer_join", "viewer_pulse", "chatter_presence")]
         signals["join_count"] = len(joins)
 
+        # Follow-bot and raid-abuse signals. A normal raid alone is not malicious.
+        follow_events = [e for e in events if e.get("event_type") in ("channel.follow", "follow", "follower", "new_follower")]
+        raid_events = [e for e in events if e.get("event_type") in ("channel.raid", "raid", "raid_received")]
+        signals["follow_event_count"] = len(follow_events)
+        signals["raid_event_count"] = len(raid_events)
+
+        follow_times = sorted(_parse_ts(e.get("ts")) for e in follow_events)
+        if len(follow_times) >= 2:
+            follow_span = max((follow_times[-1] - follow_times[0]).total_seconds(), 1.0)
+            follow_velocity = len(follow_times) * 60.0 / follow_span
+            signals["follow_velocity_per_min"] = round(follow_velocity, 2)
+            intervals = [(follow_times[i] - follow_times[i - 1]).total_seconds() for i in range(1, len(follow_times))]
+            if len(intervals) >= 4:
+                mean_interval = statistics.mean(intervals)
+                cv = statistics.stdev(intervals) / mean_interval if mean_interval > 0 else 0.0
+                signals["follow_timing_cv"] = round(cv, 4)
+                if follow_velocity >= 15 and cv <= 0.18:
+                    signals["coordinated_follow_burst"] = True
+            if follow_velocity >= 30 and len(follow_events) >= 10:
+                signals["high_follow_velocity"] = True
+
+        raid_times = sorted(_parse_ts(e.get("ts")) for e in raid_events)
+        if raid_times:
+            signals["raid_viewer_total"] = sum(max(0, int((e.get("metadata") or {}).get("viewer_count", 0) or 0)) for e in raid_events)
+            if len(raid_times) >= 2:
+                raid_span = max((raid_times[-1] - raid_times[0]).total_seconds(), 1.0)
+                signals["raid_velocity_per_min"] = round(len(raid_times) * 60.0 / raid_span, 2)
+                if raid_span <= 120:
+                    signals["repeated_raid_burst"] = True
+
+        if signals.get("coordinated_follow_burst") and (raid_events or signals.get("high_join_velocity") or signals.get("synchronized_joins")):
+            signals["coordinated_follow_raid_attack"] = True
+        elif signals.get("repeated_raid_burst") and signals.get("high_join_velocity") and signals.get("raid_viewer_total", 0) >= 50:
+            signals["coordinated_follow_raid_attack"] = True
+
         timestamps = [_parse_ts(e.get("ts")) for e in joins]
         if len(timestamps) >= 2:
             window_sec = max((max(timestamps) - min(timestamps)).total_seconds(), 1.0)
@@ -479,6 +515,10 @@ class RealtimeViewbotEngine:
 
         if signals.get("event_repetition"):
             score += self.WEIGHTS["event_repetition"]
+        if signals.get("coordinated_follow_raid_attack"):
+            score += self.WEIGHTS["follow_raid_attack"]
+        elif signals.get("coordinated_follow_burst") or signals.get("repeated_raid_burst"):
+            score += self.WEIGHTS["follow_raid_attack"] * 0.5
 
         score += float(signals.get("statistical_anomaly_score", 0.0))
         score += float(signals.get("ml_anomaly_score", 0.0))
