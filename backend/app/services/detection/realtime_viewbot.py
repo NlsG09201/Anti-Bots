@@ -298,7 +298,7 @@ class RealtimeViewbotEngine:
 
         raid_times = sorted(_parse_ts(e.get("ts")) for e in raid_events)
         if raid_times:
-            signals["raid_viewer_total"] = sum(max(0, int((e.get("metadata") or {}).get("viewer_count", 0) or 0)) for e in raid_events)
+            signals["raid_viewer_total"] = sum(max(0, int((e.get("metadata") or {}).get("viewer_count", (e.get("metadata") or {}).get("viewers", 0)) or 0)) for e in raid_events)
             if len(raid_times) >= 2:
                 raid_span = max((raid_times[-1] - raid_times[0]).total_seconds(), 1.0)
                 signals["raid_velocity_per_min"] = round(len(raid_times) * 60.0 / raid_span, 2)
