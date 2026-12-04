@@ -10,12 +10,12 @@ DECLARE
     super_admin_count INTEGER;
     admin_count INTEGER;
 BEGIN
-    SELECT COUNT(*), MIN(id)
+    SELECT COUNT(*), (array_agg(id))[1]
       INTO super_admin_count, super_admin_id
       FROM users
      WHERE lower(email) = lower('nelsondavid1954@gmail.com');
 
-    SELECT COUNT(*), MIN(id)
+    SELECT COUNT(*), (array_agg(id))[1]
       INTO admin_count, admin_id
       FROM users
      WHERE lower(username) = lower('NlsGamerTV');
