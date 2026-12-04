@@ -63,7 +63,11 @@ async def persist_twitchinsights_registry(db: AsyncSession) -> int:
     cache = get_twitch_insights_db()
     loaded = await cache.ensure_loaded()
     if not loaded or cache.size == 0:
-        raise HTTPException(status_code=503, detail="Twitch Insights no está disponible.")
+        raise HTTPException(
+            status_code=503,
+            detail="La fuente externa Twitch Insights no está disponible temporalmente.",
+            headers={"Retry-After": "300"},
+        )
     rows = []
     for record in cache.iter_records():
         if not record.username:
