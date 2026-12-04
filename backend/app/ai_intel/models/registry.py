@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -24,6 +25,7 @@ MODEL_FILES = {
 
 class ModelRegistry:
     _instance: Optional["ModelRegistry"] = None
+    _tenant_instances: Dict[str, "ModelRegistry"] = {}
     _models: Dict[str, Any]
 
     def __init__(self, model_path: Optional[Path] = None) -> None:
@@ -44,6 +46,18 @@ class ModelRegistry:
         if cls._instance is None:
             cls._instance = cls()
         return cls._instance
+
+    @classmethod
+    def get_for_tenant(cls, tenant_id: str) -> "ModelRegistry":
+        """Return an isolated model store for one tenant."""
+        normalized = str(tenant_id).strip()
+        if not normalized or len(normalized) > 128:
+            raise ValueError("A valid tenant identifier is required")
+        cache_key = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+        if cache_key not in cls._tenant_instances:
+            base = cls().model_path
+            cls._tenant_instances[cache_key] = cls(base / "tenants" / cache_key)
+        return cls._tenant_instances[cache_key]
 
     def _load_version(self) -> str:
         meta = self._path / "metadata.json"
