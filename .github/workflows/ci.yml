@@ -78,7 +78,7 @@ jobs:
           DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           REDIS_URL: ""
           JWT_SECRET_KEY: ci-test-secret-min-32-chars-long
-          AES_ENCRYPTION_KEY: ci-test-encryption-key-32b!!
+          AES_ENCRYPTION_KEY: ci-test-encryption-key-minimum-32-characters
       - name: Upload backend coverage report
         if: always()
         uses: actions/upload-artifact@v4
