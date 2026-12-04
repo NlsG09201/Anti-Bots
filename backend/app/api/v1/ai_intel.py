@@ -14,7 +14,7 @@ from app.ai_intel.learning.adaptive import AdaptiveLearner
 from app.ai_intel.learning.feedback import FeedbackStore
 from app.ai_intel.orchestrator import get_ai_orchestrator
 from app.ai_intel.training.pipeline import TrainingPipeline
-from app.api.dependencies import AnalystUser, CurrentUser, get_db
+from app.api.dependencies import AdminUser, AnalystUser, CurrentUser, get_db
 from app.infrastructure.database.models import Stream
 
 router = APIRouter(prefix="/ai-intel", tags=["AI Intelligence"])
@@ -118,23 +118,31 @@ async def submit_feedback(
 ):
     await _assert_stream(db, body.stream_id, current_user.tenant_id)
     await FeedbackStore().record(
+        tenant_id=str(current_user.tenant_id),
         stream_id=str(body.stream_id),
         was_true_positive=body.was_true_positive,
         features=body.features,
         classification=body.classification,
         notes=body.notes,
     )
-    return {"status": "recorded", "total_samples": await FeedbackStore().count()}
+    return {"status": "recorded", "total_samples": await FeedbackStore().count(tenant_id=str(current_user.tenant_id))}
 
 
 @router.post("/train")
-async def trigger_training(current_user: AnalystUser):
-    """Manual model retrain (admin/analyst). Runs in-process; use worker for production."""
-    if current_user.role not in ("admin", "analyst", "owner"):
-        raise HTTPException(status_code=403, detail="Forbidden")
-    result = await TrainingPipeline().run()
-    await AdaptiveLearner().tune_from_feedback()
-    return result
+async def trigger_training(current_user: AdminUser):
+    """Retrain tenant-scoped models. Restricted to administrators."""
+    try:
+        result = await TrainingPipeline().run(tenant_id=str(current_user.tenant_id))
+        if result.get("status") == "ok":
+            await AdaptiveLearner().tune_from_feedback()
+        return result
+    except Exception as exc:
+        # Keep provider, cache and filesystem details out of public responses.
+        raise HTTPException(
+            status_code=503,
+            detail="El entrenamiento no está disponible temporalmente. Revisa los servicios de almacenamiento.",
+            headers={"Retry-After": "60"},
+        ) from exc
 
 
 @router.get("/metrics")
