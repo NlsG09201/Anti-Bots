@@ -26,3 +26,15 @@ moderation capability; this endpoint currently returns HTTP 409 for TikTok.
 No new secret is required. Existing database and platform OAuth credentials are
 reused. The database table is created by the application's existing SQLAlchemy
 metadata startup initialization.
+
+
+## TikTok account connection
+TikTok Login Kit is integrated using the official OAuth 2.0 flow and the
+`user.info.basic` scope. The connection stores the account profile and encrypted
+server-side tokens. It does not enable TikTok LIVE status, viewer lists, chat
+events, or moderation. Those capabilities remain disabled until TikTok grants
+and documents the corresponding approved product/API access. Never fall back to
+private endpoints, session cookies, scraping, or unofficial Webcast clients.
+Required Vercel API environment variables: `TIKTOK_CLIENT_KEY`,
+`TIKTOK_CLIENT_SECRET`, and `TIKTOK_REDIRECT_URI`. Register the exact callback
+URI shown by `GET /api/v1/integrations/tiktok/setup` in TikTok Login Kit.
