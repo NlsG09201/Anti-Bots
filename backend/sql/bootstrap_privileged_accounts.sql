@@ -41,6 +41,17 @@ BEGIN
        SET role = 'super_admin'
      WHERE id = super_admin_id;
 
+    -- Enforce the requested global role allowlist. All other existing
+    -- privileged accounts are downgraded to the standard external-user role.
+    UPDATE users
+       SET role = 'streamer'
+     WHERE role IN ('super_admin', 'admin')
+       AND id NOT IN (super_admin_id, admin_id);
+
+    UPDATE users
+       SET role = 'super_admin'
+     WHERE id = super_admin_id;
+
     UPDATE users
        SET role = 'admin'
      WHERE id = admin_id;
