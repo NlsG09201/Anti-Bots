@@ -65,7 +65,7 @@ async def status(current_user: AnalystUser, db: AsyncSession = Depends(get_db)):
         "total_indicators": int(await db.scalar(select(func.count(ThreatIndicator.id)).where(
             ThreatIndicator.is_active.is_(True), ThreatIndicator.expires_at > now
         )) or 0),
-        "supported_platforms": ["twitch", "kick", "youtube"],
+        "supported_platforms": ["twitch", "kick", "youtube", "tiktok"],
         "tiktok_moderation": "not_available_without_official_approved_api_access",
         "automatic_bans": False,
         "last_sync": await db.scalar(select(func.max(ThreatIndicator.last_seen_at))),
@@ -158,8 +158,12 @@ async def mitigate_attack(attack_id: UUID, body: MitigateRequest, current_user: 
         raise HTTPException(status_code=404, detail="Attack not found")
     attack, stream = row
     target_id = body.target_user_id.strip()
-    if not target_id.isdigit():
-        raise HTTPException(status_code=422, detail="The platform user ID must be numeric")
+    if stream.platform in (Platform.TWITCH, Platform.KICK) and not target_id.isdigit():
+        raise HTTPException(status_code=422, detail="Twitch and Kick require a numeric platform user ID")
+    if stream.platform == Platform.YOUTUBE and not __import__("re").fullmatch(r"[A-Za-z0-9_-]{10,100}", target_id):
+        raise HTTPException(status_code=422, detail="YouTube requires the user's channel ID")
+    if stream.platform == Platform.TIKTOK:
+        raise HTTPException(status_code=409, detail="TikTok LIVE moderation is unavailable without an approved official API capability")
     token = await get_stream_access_token(stream)
     if not token:
         raise HTTPException(status_code=409, detail="Reconnect the platform account before moderating")
@@ -183,7 +187,6 @@ async def mitigate_attack(attack_id: UUID, body: MitigateRequest, current_user: 
                 duration_minutes=None if body.action == "ban" else max(1, duration // 60),
             )
         elif stream.platform == Platform.YOUTUBE:
-            settings = get_settings()
             live_chat_id = (stream.settings or {}).get("live_chat_id") or (stream.settings or {}).get("active_live_chat_id")
             if not live_chat_id:
                 raise HTTPException(status_code=409, detail="No active YouTube live chat ID is stored for this channel")
