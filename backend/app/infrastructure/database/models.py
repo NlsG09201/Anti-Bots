@@ -551,3 +551,24 @@ class KnownBotAccount(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
+
+
+class ThreatIndicator(Base):
+    """Source-attributed external threat indicator with explicit expiry."""
+    __tablename__ = "threat_indicators"
+    __table_args__ = (
+        UniqueConstraint("indicator_type", "value", "source", name="uq_threat_indicator_source_value"),
+        Index("ix_threat_indicators_active_expiry", "is_active", "expires_at"),
+        Index("ix_threat_indicators_type_value", "indicator_type", "value"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    indicator_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    value: Mapped[str] = mapped_column(String(2048), nullable=False)
+    source: Mapped[str] = mapped_column(String(40), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    metadata: Mapped[dict] = mapped_column(JsonType, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
