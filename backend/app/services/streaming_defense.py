@@ -309,3 +309,72 @@ async def record_live_platform_event(
     ))
     await db.flush()
     return {"stored": True, "alert_created": True, "attack_id": str(attack.id), "risk_score": assessment["risk_score"]}
+
+
+async def record_viewer_sample(
+    db: AsyncSession, stream: Stream, chatters_count: int, talking_count: int = 0,
+) -> dict[str, Any]:
+    """Correlate live viewer counts against the channel's recent observed baseline."""
+    now = datetime.now(timezone.utc)
+    previous = list((await db.scalars(
+        select(StreamThreatEvent).where(
+            StreamThreatEvent.stream_id == stream.id,
+            StreamThreatEvent.event_type == "viewer_sample",
+            StreamThreatEvent.event_at >= now - timedelta(hours=2),
+        ).order_by(StreamThreatEvent.event_at.desc()).limit(10)
+    )).all())
+    history = [
+        int((row.event_metadata or {}).get("viewer_count") or 0)
+        for row in previous
+        if int((row.event_metadata or {}).get("viewer_count") or 0) > 0
+    ]
+    current = int(stream.viewer_count or 0)
+    db.add(StreamThreatEvent(
+        stream_id=stream.id, platform=stream.platform.value,
+        event_type="viewer_sample", actor_id=None, actor_username=None,
+        message_text=None,
+        event_metadata={"viewer_count": current, "chatters_count": max(0, chatters_count),
+                        "talking_count": max(0, talking_count)},
+        event_at=now,
+    ))
+    await db.flush()
+    if len(history) < 3:
+        return {"sampled": True, "baseline_ready": False, "alert_created": False}
+    baseline = round(sum(history[:10]) / len(history[:10]))
+    assessment = score_streaming_event({
+        "viewer_count": current, "viewer_baseline": baseline,
+        "unique_chatters_last_minute": max(0, chatters_count),
+    })
+    if assessment["risk_score"] < 35:
+        return {"sampled": True, "baseline_ready": True, "alert_created": False,
+                "risk_score": assessment["risk_score"]}
+    minute_key = now.strftime("%Y%m%d%H%M")
+    correlation_id = f"stream-defense-viewers:{stream.id}:{minute_key}"
+    existing = await db.scalar(select(Attack).where(Attack.correlation_id == correlation_id))
+    if existing:
+        return {"sampled": True, "baseline_ready": True, "alert_created": False,
+                "attack_id": str(existing.id), "risk_score": assessment["risk_score"]}
+    attack = Attack(
+        stream_id=stream.id, attack_type=AttackType.VIEWBOT,
+        severity=AlertSeverity(assessment["severity"]), status="active",
+        risk_score=assessment["risk_score"], confidence=assessment["confidence"],
+        source_ips=[], fingerprints=[], affected_users=0,
+        correlation_id=correlation_id,
+        evidence={"assessment": assessment, "viewer_count": current,
+                  "viewer_baseline": baseline, "chatters_count": chatters_count,
+                  "source": "rolling_platform_samples"},
+        mitigation_action=MitigationAction.NONE,
+    )
+    db.add(attack)
+    await db.flush()
+    db.add(Alert(
+        tenant_id=stream.tenant_id, attack_id=attack.id,
+        title=f"Anomalía de audiencia detectada en {stream.channel_name}",
+        message="; ".join(signal["detail"] for signal in assessment["signals"])[:2000],
+        severity=AlertSeverity(assessment["severity"]), status="open",
+        source="streaming_defense",
+        alert_metadata={"stream_id": str(stream.id), "risk_score": assessment["risk_score"]},
+    ))
+    await db.flush()
+    return {"sampled": True, "baseline_ready": True, "alert_created": True,
+            "attack_id": str(attack.id), "risk_score": assessment["risk_score"]}
