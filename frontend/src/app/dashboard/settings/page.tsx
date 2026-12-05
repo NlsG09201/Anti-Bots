@@ -30,6 +30,7 @@ function SettingsContent() {
     if (searchParams.get("twitch") === "connected") void queryClient.invalidateQueries({ queryKey: ["twitch-status"] });
     if (searchParams.get("kick") === "connected") void queryClient.invalidateQueries({ queryKey: ["kick-status"] });
     if (searchParams.get("youtube") === "connected") void queryClient.invalidateQueries({ queryKey: ["youtube-status"] });
+    if (searchParams.get("tiktok") === "connected") void queryClient.invalidateQueries({ queryKey: ["tiktok-status"] });
   }, [searchParams, queryClient]);
 
   const kickError = searchParams.get("kick_error");
@@ -111,6 +112,18 @@ function SettingsContent() {
     enabled: !!token,
   });
 
+  const { data: tiktokStatus } = useQuery({
+    queryKey: ["tiktok-status"],
+    queryFn: () => api.tiktok.status(token),
+    enabled: !!token,
+  });
+
+  const { data: tiktokSetup } = useQuery({
+    queryKey: ["tiktok-setup"],
+    queryFn: () => api.tiktok.setup(token),
+    enabled: !!token,
+  });
+
   const setupMfa = useMutation({
     mutationFn: () => api.mfa.setup(token),
     onSuccess: (data) => setSetupData(data),
@@ -183,6 +196,15 @@ function SettingsContent() {
     onError: (err: unknown) => {
       setMessage(err instanceof Error ? err.message : "Error al conectar YouTube");
     },
+  });
+
+  const connectTiktok = useMutation({
+    mutationFn: () => api.tiktok.authorize(token),
+    onSuccess: (data) => {
+      if (data.authorization_url) window.location.href = data.authorization_url;
+      else setMessage("TikTok no devolvió una URL de autorización.");
+    },
+    onError: (err: unknown) => setMessage(err instanceof Error ? err.message : "Error al conectar TikTok"),
   });
 
   const disconnectTwitch = useMutation({
@@ -524,6 +546,43 @@ function SettingsContent() {
           >
             {connectYoutube.isPending ? "Redirigiendo..." : "Conectar YouTube"}
           </button>
+        )}
+      </section>
+
+      <section className="cyber-card space-y-4">
+        <div className="flex items-center gap-3">
+          <Tv className="text-pink-400" size={24} />
+          <div>
+            <h2 className="font-semibold text-white">TikTok</h2>
+            <p className="text-xs text-cyber-muted">Conecta tu perfil oficial mediante TikTok Login Kit</p>
+          </div>
+        </div>
+        {tiktokStatus?.connected ? (
+          <div className="space-y-2">
+            {tiktokStatus.channels.map((channel) => (
+              <div key={channel.id} className="rounded-lg border border-white/10 p-3 text-sm text-white">
+                <div className="font-medium">{channel.channel_name}</div>
+                <div className="text-xs text-cyber-muted">Perfil conectado · ID {channel.external_id}</div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => connectTiktok.mutate()}
+            disabled={!tiktokSetup?.configured || connectTiktok.isPending}
+            className="cyber-btn-primary"
+          >
+            {connectTiktok.isPending ? "Redirigiendo..." : "Conectar TikTok"}
+          </button>
+        )}
+        <p className="text-xs text-amber-300">
+          La conexión actual valida el perfil y la identidad. La detección de viewers/chat LIVE y la moderación de TikTok siguen desactivadas hasta que TikTok apruebe esos permisos oficiales.
+        </p>
+        {!tiktokSetup?.configured && (
+          <p className="text-xs text-cyber-muted">
+            Configura TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET y TIKTOK_REDIRECT_URI en el proyecto anti-bots-api de Vercel.
+          </p>
         )}
       </section>
 
