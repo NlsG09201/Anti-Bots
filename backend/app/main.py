@@ -40,6 +40,7 @@ from app.api.v1 import (
     kick_integration,
     kick_bot,
     youtube_integration,
+    tiktok_integration,
     users,
     webhooks,
     widget,
@@ -420,6 +421,7 @@ app.include_router(twitch_chat_bot.router, prefix=API_PREFIX)
 app.include_router(kick_integration.router, prefix=API_PREFIX)
 app.include_router(kick_bot.router, prefix=API_PREFIX)
 app.include_router(youtube_integration.router, prefix=API_PREFIX)
+app.include_router(tiktok_integration.router, prefix=API_PREFIX)
 app.include_router(users.router, prefix=API_PREFIX)
 app.include_router(streams.router, prefix=API_PREFIX)
 app.include_router(widget.router, prefix=API_PREFIX)
