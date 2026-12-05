@@ -65,7 +65,8 @@ async def status(current_user: AnalystUser, db: AsyncSession = Depends(get_db)):
         "total_indicators": int(await db.scalar(select(func.count(ThreatIndicator.id)).where(
             ThreatIndicator.is_active.is_(True), ThreatIndicator.expires_at > now
         )) or 0),
-        "supported_platforms": ["twitch", "kick", "youtube", "tiktok"],
+        "supported_platforms": ["twitch", "kick", "youtube"],
+        "profile_connection_platforms": ["tiktok"],
         "tiktok_moderation": "not_available_without_official_approved_api_access",
         "automatic_bans": False,
         "last_sync": await db.scalar(select(func.max(ThreatIndicator.last_seen_at))),
