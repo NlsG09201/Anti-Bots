@@ -162,6 +162,12 @@ async def process_kick_webhook_event_job(ctx: dict, webhook_event_id: str) -> Di
                 ),
                 source=source,
             )
+            if normalized in {"follow", "raid", "chat_message"}:
+                try:
+                    from app.services.streaming_defense import record_live_platform_event
+                    await record_live_platform_event(db, stream, normalized, user_id, username, metadata)
+                except Exception as intel_exc:
+                    logger.warning("streaming_defense_kick_correlation_failed", error_type=type(intel_exc).__name__)
             row.processing_status = "processed"
             row.processed_at = datetime.now(timezone.utc)
             row.last_error = None
