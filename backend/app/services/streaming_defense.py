@@ -52,12 +52,12 @@ def _indicator_rows(source: str, body: str) -> list[dict[str, Any]]:
                         "indicator_type": kind, "value": value, "source": source,
                         "confidence": 0.95, "first_seen_at": now, "last_seen_at": now,
                         "expires_at": now + timedelta(days=7),
-                        "metadata": {"feed": FEEDS[source], "threat": raw[4][:100] if len(raw) > 4 else "malicious_url"},
+                        "indicator_metadata": {"feed": FEEDS[source], "threat": raw[4][:100] if len(raw) > 4 else "malicious_url"},
                         "is_active": True,
                     }
     else:
         for line in body.splitlines():
-            value = line.split("#", 1)[0].strip()
+            value = line.split("#", 1)[0].split(";", 1)[0].strip()
             if not value:
                 continue
             try:
@@ -71,7 +71,7 @@ def _indicator_rows(source: str, body: str) -> list[dict[str, Any]]:
                 "confidence": 0.9 if source == "feodotracker" else 0.85,
                 "first_seen_at": now, "last_seen_at": now,
                 "expires_at": now + timedelta(hours=24),
-                "metadata": {"feed": FEEDS[source]}, "is_active": True,
+                "indicator_metadata": {"feed": FEEDS[source]}, "is_active": True,
             }
             if len(rows) >= MAX_INDICATORS_PER_FEED:
                 break
@@ -100,7 +100,7 @@ async def sync_public_feeds(db: AsyncSession) -> dict[str, Any]:
                             "confidence": stmt.excluded.confidence,
                             "last_seen_at": stmt.excluded.last_seen_at,
                             "expires_at": stmt.excluded.expires_at,
-                            "metadata": stmt.excluded.metadata,
+                            "indicator_metadata": stmt.excluded.indicator_metadata,
                             "is_active": True,
                         },
                     )
