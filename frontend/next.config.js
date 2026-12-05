@@ -2,12 +2,13 @@
 const isVercel = process.env.VERCEL === "1";
 const publicApi = process.env.NEXT_PUBLIC_API_URL || "";
 const vercelApiDefault = "https://anti-bots-api.vercel.app";
-
-const apiTarget = (
+const configuredApi =
   process.env.API_PROXY_TARGET ||
-  (publicApi && !/localhost|127\\.0\\.0\\.1/i.test(publicApi) ? publicApi : "") ||
-  (isVercel ? vercelApiDefault : "http://localhost:8000")
-).replace(/\\/$/, "");
+  (publicApi && !publicApi.includes("localhost") && !publicApi.includes("127.0.0.1")
+    ? publicApi
+    : "") ||
+  (isVercel ? vercelApiDefault : "http://localhost:8000");
+const apiTarget = configuredApi.replace(/\/+$/, "");
 
 if (isVercel) {
   console.log("[next.config] API proxy ->", apiTarget);
