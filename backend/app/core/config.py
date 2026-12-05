@@ -116,6 +116,9 @@ class Settings(BaseSettings):
     youtube_redirect_uri: str = ""
     youtube_api_key: str = ""
 
+    tiktok_client_key: str = ""
+    tiktok_client_secret: str = ""
+    tiktok_redirect_uri: str = ""
     tiktok_session_id: str = ""
 
     platform_monitor_enabled: bool = True
