@@ -62,7 +62,11 @@ function SettingsContent() {
         ? kickError === "token_exchange_failed" && kickDetail.toLowerCase().includes("invalid_client")
           ? "Kick rechazo las credenciales OAuth. En Vercel → proyecto anti-bots-api → Settings → Environment Variables, verifica KICK_CLIENT_ID y KICK_CLIENT_SECRET de la misma app de Kick. Registra como Redirect URL exacta: https://anti-bots-api.vercel.app/api/v1/integrations/kick/callback. Luego redepliega el backend."
           : kickDetail
-        : searchParams.get("youtube") === "connected"
+        : searchParams.get("tiktok_error")
+          ? "TikTok: " + (searchParams.get("tiktok_error") || "error de autorización") + ". Revisa las credenciales de Login Kit y la Redirect URI registrada."
+          : searchParams.get("tiktok") === "connected"
+            ? "TikTok conectado como perfil. LIVE no está habilitado en esta integración."
+            : searchParams.get("youtube") === "connected"
           ? "YouTube conectado. Live chat y metricas via OAuth."
           : searchParams.get("kick") === "connected"
             ? "Kick conectado. Monitores SOC activos cuando el canal este LIVE."
