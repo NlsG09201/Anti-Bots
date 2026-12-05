@@ -1,7 +1,7 @@
 """Tenant-scoped streaming threat detection and verified moderation actions."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
 
@@ -196,8 +196,7 @@ async def mitigate_attack(attack_id: UUID, body: MitigateRequest, current_user: 
                         "liveChatId": live_chat_id,
                         "type": "permanent" if body.action == "ban" else "temporary",
                         **({} if body.action == "ban" else {"banDurationSeconds": duration}),
-                        "bannedUserDetails": {"channelId": target_id},
-                    }},
+                        }, "bannedUserDetails": {"channelId": target_id}},
                 )
                 if response.status_code >= 400:
                     raise HTTPException(status_code=502, detail="YouTube rejected the moderation action")
@@ -214,7 +213,7 @@ async def mitigate_attack(attack_id: UUID, body: MitigateRequest, current_user: 
     db.add(Ban(
         stream_id=stream.id, tenant_id=current_user.tenant_id, target_type="user",
         target_value=target_id, reason=reason, ban_type=body.action,
-        expires_at=None if body.action == "ban" else now.replace(microsecond=0),
+        expires_at=None if body.action == "ban" else now + timedelta(seconds=duration),
         created_by=current_user.id, is_automated=False,
         evidence={"attack_id": str(attack.id), "platform": stream.platform.value, "provider_result": "accepted"},
     ))
