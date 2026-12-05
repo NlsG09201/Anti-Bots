@@ -38,3 +38,30 @@ def test_urlhaus_csv_parser_extracts_url_and_domain_from_documented_columns():
     values = {(row["indicator_type"], row["value"]) for row in rows}
     assert ("url", "https://malicious.example/path") in values
     assert ("domain", "malicious.example") in values
+
+
+def test_single_raid_with_many_chatters_is_not_classified_as_coordinated():
+    from app.services.streaming_defense import score_streaming_event
+
+    result = score_streaming_event({
+        "viewer_count": 900,
+        "viewer_baseline": 100,
+        "raid_joiners": 900,
+        "synchronized_accounts": 1,
+        "unique_chatters_last_minute": 30,
+        "messages_last_minute": 30,
+        "duplicate_message_ratio": 0.1,
+    })
+    assert result["classification"] != "coordinated"
+    assert "coordinated_raid" not in {signal["code"] for signal in result["signals"]}
+
+
+def test_multiple_raid_origins_can_trigger_coordinated_raid_signal():
+    result = score_streaming_event({
+        "viewer_count": 900,
+        "viewer_baseline": 100,
+        "raid_joiners": 900,
+        "synchronized_accounts": 12,
+    })
+    assert result["classification"] == "coordinated"
+    assert result["automatic_ban_allowed"] is False
