@@ -28,3 +28,13 @@ def test_detects_repeated_chat_and_known_bot_matches():
     }, known_bot_count=2, malicious_link_count=1)
     assert result["risk_score"] >= 65
     assert result["classification"] == "spam"
+
+
+def test_urlhaus_csv_parser_extracts_url_and_domain_from_documented_columns():
+    from app.services.streaming_defense import _indicator_rows
+
+    csv_row = '123,"2026-12-01 00:00:00","https://malicious.example/path","online","malware","tag","https://urlhaus.abuse.ch/url/123/","reporter"'
+    rows = _indicator_rows("urlhaus", csv_row)
+    values = {(row["indicator_type"], row["value"]) for row in rows}
+    assert ("url", "https://malicious.example/path") in values
+    assert ("domain", "malicious.example") in values
