@@ -42,7 +42,7 @@ def _indicator_rows(source: str, body: str) -> list[dict[str, Any]]:
         for raw in csv.reader(io.StringIO(body)):
             if not raw or raw[0].lstrip().startswith("#") or len(raw) < 2:
                 continue
-            url = raw[1].strip()
+            url = raw[2].strip() if len(raw) > 2 else ""
             if not url.startswith(("http://", "https://")):
                 continue
             host = _normalize_domain(url)
@@ -100,7 +100,6 @@ async def sync_public_feeds(db: AsyncSession) -> dict[str, Any]:
                             "confidence": stmt.excluded.confidence,
                             "last_seen_at": stmt.excluded.last_seen_at,
                             "expires_at": stmt.excluded.expires_at,
-                            "indicator_metadata": stmt.excluded.indicator_metadata,
                             "is_active": True,
                         },
                     )
