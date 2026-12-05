@@ -18,7 +18,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.infrastructure.database.models import ThreatIndicator
+from app.infrastructure.database.models import ThreatIndicator, StreamThreatEvent, Attack, AttackType, Alert, AlertSeverity, MitigationAction, Stream
 
 FEEDS = {
     "urlhaus": "https://urlhaus.abuse.ch/downloads/csv_recent/",
@@ -189,21 +189,123 @@ async def count_known_accounts(db: AsyncSession, platform: str, usernames: list[
     return len(matches), matches
 
 
-async def count_malicious_links(db: AsyncSession, links: list[str]) -> tuple[int, list[str]]:
+async def count_malicious_links(db: AsyncSession, links: list[str]) -> tuple[int, list[dict[str, str]]]:
     hosts = sorted({_normalize_domain(link) for link in links if _normalize_domain(link)})
-    if not hosts:
+    exact_urls = sorted({link.strip() for link in links if link.strip().startswith(("http://", "https://"))})
+    if not hosts and not exact_urls:
         return 0, []
+    from sqlalchemy import or_
+    predicates = []
+    if hosts:
+        predicates.append((ThreatIndicator.indicator_type == "domain") & ThreatIndicator.value.in_(hosts))
+    if exact_urls:
+        predicates.append((ThreatIndicator.indicator_type == "url") & ThreatIndicator.value.in_(exact_urls))
     result = await db.execute(
         select(ThreatIndicator.value, ThreatIndicator.source).where(
             ThreatIndicator.is_active.is_(True),
             ThreatIndicator.expires_at > datetime.now(timezone.utc),
-            ThreatIndicator.indicator_type.in_(["domain", "url"]),
+            or_(*predicates),
         )
     )
-    indicators = result.all()
-    matches = []
-    for value, source in indicators:
-        normalized = _normalize_domain(value) if value.startswith(("http://", "https://")) else value.lower()
-        if normalized in hosts:
-            matches.append({"indicator": value, "source": source})
+    matches = [{"indicator": value, "source": source} for value, source in result.all()]
     return len(matches), matches
+
+
+async def record_live_platform_event(
+    db: AsyncSession, stream: Stream, event_type: str, actor_id: str | None,
+    username: str | None, metadata: dict,
+) -> dict[str, Any]:
+    """Persist and correlate verified Twitch/Kick/YouTube/TikTok event deliveries."""
+    now = datetime.now(timezone.utc)
+    raw_time = metadata.get("timestamp")
+    event_at = now
+    if isinstance(raw_time, str):
+        try:
+            parsed = datetime.fromisoformat(raw_time.replace("Z", "+00:00"))
+            event_at = parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+        except ValueError:
+            pass
+    content = metadata.get("content")
+    if not content and isinstance(metadata.get("message"), dict):
+        content = metadata["message"].get("text")
+    content = str(content or "")[:2000]
+    normalized_type = event_type.lower()
+    db.add(StreamThreatEvent(
+        stream_id=stream.id, platform=stream.platform.value, event_type=normalized_type,
+        actor_id=str(actor_id or "")[:255] or None,
+        actor_username=str(username or "")[:100] or None,
+        message_text=content or None, event_metadata=metadata, event_at=event_at,
+    ))
+    await db.flush()
+
+    cutoff = now - timedelta(seconds=60)
+    recent = list((await db.scalars(
+        select(StreamThreatEvent).where(
+            StreamThreatEvent.stream_id == stream.id,
+            StreamThreatEvent.event_at >= cutoff,
+            StreamThreatEvent.event_type.in_(["follow", "raid", "chat_message"]),
+        ).order_by(StreamThreatEvent.event_at.desc()).limit(300)
+    )).all())
+    follows = [item for item in recent if item.event_type == "follow"]
+    raids = [item for item in recent if item.event_type == "raid"]
+    messages = [item for item in recent if item.event_type == "chat_message" and item.message_text]
+    message_values = [item.message_text.strip().casefold() for item in messages if item.message_text.strip()]
+    duplicate_ratio = 0.0 if len(message_values) < 2 else 1 - (len(set(message_values)) / len(message_values))
+    usernames = sorted({item.actor_username for item in recent if item.actor_username})
+    unique_chatters = len({item.actor_id or item.actor_username for item in messages})
+    raid_joiners = 0
+    for item in raids:
+        event_meta = item.event_metadata or {}
+        raid_joiners += int(event_meta.get("viewers") or event_meta.get("viewer_count") or event_meta.get("raid_viewers") or 0)
+    synchronized = unique_chatters if raids else 0
+    links = []
+    import re
+    for item in messages:
+        links.extend(re.findall(r"https?://[^\s<>()]+", item.message_text or "", flags=re.IGNORECASE))
+    known_count, known_matches = await count_known_accounts(db, stream.platform.value, usernames)
+    malicious_count, malicious_matches = await count_malicious_links(db, links[:50])
+    assessment = score_streaming_event({
+        "viewer_count": int(stream.viewer_count or 0),
+        "viewer_baseline": 0,
+        "follows_last_minute": len(follows),
+        "raid_joiners": raid_joiners,
+        "unique_chatters_last_minute": unique_chatters,
+        "messages_last_minute": len(messages),
+        "duplicate_message_ratio": duplicate_ratio,
+        "synchronized_accounts": synchronized,
+    }, known_count, malicious_count)
+    if assessment["risk_score"] < 35:
+        return {"stored": True, "alert_created": False, "risk_score": assessment["risk_score"]}
+
+    minute_key = now.strftime("%Y%m%d%H%M")
+    correlation_id = f"stream-defense-event:{stream.id}:{minute_key}"
+    existing = await db.scalar(select(Attack).where(Attack.correlation_id == correlation_id))
+    if existing:
+        return {"stored": True, "alert_created": False, "attack_id": str(existing.id), "risk_score": assessment["risk_score"]}
+    type_map = {
+        "viewbot": AttackType.VIEWBOT, "followbot": AttackType.FOLLOWBOT,
+        "spam": AttackType.SPAM, "coordinated": AttackType.COORDINATED,
+    }
+    attack = Attack(
+        stream_id=stream.id, attack_type=type_map[assessment["classification"]],
+        severity=AlertSeverity(assessment["severity"]), status="active",
+        risk_score=assessment["risk_score"], confidence=assessment["confidence"],
+        source_ips=[], fingerprints=[], affected_users=len(usernames),
+        correlation_id=correlation_id,
+        evidence={"assessment": assessment, "known_accounts": known_matches,
+                  "malicious_links": malicious_matches, "window_seconds": 60,
+                  "source": "verified_platform_events"},
+        mitigation_action=MitigationAction.NONE,
+    )
+    db.add(attack)
+    await db.flush()
+    db.add(Alert(
+        tenant_id=stream.tenant_id, attack_id=attack.id,
+        title=f"{assessment['classification']} detectado en {stream.channel_name}",
+        message="; ".join(signal["detail"] for signal in assessment["signals"])[:2000],
+        severity=AlertSeverity(assessment["severity"]), status="open",
+        source="streaming_defense",
+        alert_metadata={"stream_id": str(stream.id), "risk_score": assessment["risk_score"]},
+    ))
+    await db.flush()
+    return {"stored": True, "alert_created": True, "attack_id": str(attack.id), "risk_score": assessment["risk_score"]}
