@@ -22,7 +22,7 @@ Prepare the application for external streamer/customer accounts while keeping te
 - All user, stream, event, integration and report queries must remain tenant-scoped.
 - Privileged accounts should enable MFA before production use.
 - Role assignment must be performed only after verifying the account identity. The SQL bootstrap script is intentionally manual and aborts if either identity is missing, duplicated, or resolves to the same account.
-- The requested mapping is: `nelsondavid1954@gmail.com` → `super_admin`; `NlsGamerTV` → `admin`. Verify that `NlsGamerTV` is the exact application username before running the bootstrap SQL.
+- The requested mapping is: `nelsondavid1954@gmail.com` → `super_admin`; `NlsGamerTV` → `admin`. The bootstrap also downgrades all other existing `admin`/`super_admin` accounts to `streamer`. Verify that `NlsGamerTV` is the exact application username before running the bootstrap SQL.
 
 ## External-user onboarding
 
