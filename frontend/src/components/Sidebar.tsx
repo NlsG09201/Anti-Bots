@@ -26,6 +26,7 @@ const navGroups = [
       { href: "/dashboard/bans", label: "Bloqueos", icon: Ban },
       { href: "/dashboard/viewers", label: "Espectadores", icon: Users },
       { href: "/dashboard/viewer-flow", label: "Flujo de audiencia", icon: Activity },
+      { href: "/dashboard/streaming-defense", label: "Defensa de streaming", icon: Radar },
       { href: "/dashboard/operations-research", label: "Análisis operativo", icon: Calculator },
       { href: "/dashboard/bot", label: "Bot de Kick", icon: Bot },
       { href: "/dashboard/twitch-moderator", label: "Moderación de Twitch", icon: ShieldAlert },

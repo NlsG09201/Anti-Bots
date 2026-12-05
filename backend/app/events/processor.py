@@ -68,6 +68,16 @@ async def process_pipeline_event(
                 else None
             ),
         )
+        if not outcome.get("duplicate") and event.event_type in {"follow", "raid", "chat_message"}:
+            try:
+                from app.services.streaming_defense import record_live_platform_event
+                async with db.begin_nested():
+                    await record_live_platform_event(
+                        db, stream, _normalize_event_type(event.event_type),
+                        event.platform_user_id, event.platform_username, dict(event.metadata),
+                    )
+            except Exception as intel_exc:
+                logger.warning("streaming_defense_event_correlation_failed", error_type=type(intel_exc).__name__)
         await db.commit()
 
         if outcome.get("duplicate"):

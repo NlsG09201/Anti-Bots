@@ -236,6 +236,12 @@ class ChannelMonitorService:
         summary["source"] = source
 
         if not chatters_data:
+            try:
+                from app.services.streaming_defense import record_viewer_sample
+                async with self.db.begin_nested():
+                    await record_viewer_sample(self.db, stream, 0, 0)
+            except Exception as intel_exc:
+                logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
             summary["status"] = "empty"
             summary["message"] = (
                 "No se detectaron usuarios en chat. Si es canal ajeno, pide al streamer "
@@ -249,6 +255,12 @@ class ChannelMonitorService:
             full_resync=True,
         )
         await self._screen_viewers_ai(stream, chatters_data, summary)
+        try:
+            from app.services.streaming_defense import record_viewer_sample
+            async with self.db.begin_nested():
+                    await record_viewer_sample(self.db, stream, len(chatters_data), summary.get("talking_count", 0))
+        except Exception as intel_exc:
+            logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
         counts = await self.viewers.count_active(stream.id)
         summary["chatters_synced"] = counts["total"]
         summary["talking_count"] = counts["talking"]
@@ -330,6 +342,12 @@ class ChannelMonitorService:
             summary["chatters_synced"] = counts["total"]
             summary["suspected_count"] = counts["suspected"]
             summary["talking_count"] = counts["talking"]
+            try:
+                from app.services.streaming_defense import record_viewer_sample
+                async with self.db.begin_nested():
+                await record_viewer_sample(self.db, stream, counts["total"], counts["talking"])
+            except Exception as intel_exc:
+                logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
             return summary
 
         sync_stats = await self.viewers.sync_chat_presence(
@@ -339,6 +357,11 @@ class ChannelMonitorService:
         )
         await self._screen_viewers_ai(stream, chatters_data, summary)
         counts = await self.viewers.count_active(stream.id)
+        try:
+            from app.services.streaming_defense import record_viewer_sample
+            await record_viewer_sample(self.db, stream, counts["total"], counts["talking"])
+        except Exception as intel_exc:
+            logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
         summary["chatters_synced"] = sync_stats["total_synced"]
         summary["talking_count"] = counts["talking"]
         summary["source"] = source

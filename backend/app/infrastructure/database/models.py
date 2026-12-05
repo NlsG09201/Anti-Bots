@@ -551,3 +551,43 @@ class KnownBotAccount(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
+
+
+class ThreatIndicator(Base):
+    """Source-attributed external threat indicator with explicit expiry."""
+    __tablename__ = "threat_indicators"
+    __table_args__ = (
+        UniqueConstraint("indicator_type", "value", "source", name="uq_threat_indicator_source_value"),
+        Index("ix_threat_indicators_active_expiry", "is_active", "expires_at"),
+        Index("ix_threat_indicators_type_value", "indicator_type", "value"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    indicator_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    value: Mapped[str] = mapped_column(String(2048), nullable=False)
+    source: Mapped[str] = mapped_column(String(40), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    indicator_metadata: Mapped[dict] = mapped_column("metadata", JsonType, default=dict)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+class StreamThreatEvent(Base):
+    """Normalized live-platform event used for rolling abuse correlation."""
+    __tablename__ = "stream_threat_events"
+    __table_args__ = (
+        Index("ix_stream_threat_events_window", "stream_id", "event_type", "event_at"),
+        Index("ix_stream_threat_events_actor", "stream_id", "actor_id", "event_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    stream_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("streams.id", ondelete="CASCADE"), nullable=False)
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    actor_id: Mapped[Optional[str]] = mapped_column(String(255))
+    actor_username: Mapped[Optional[str]] = mapped_column(String(100))
+    message_text: Mapped[Optional[str]] = mapped_column(Text)
+    event_metadata: Mapped[dict] = mapped_column(JsonType, default=dict)
+    event_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

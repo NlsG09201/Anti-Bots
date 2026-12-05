@@ -230,6 +230,14 @@ class PlatformSyncService:
         if stream.platform == Platform.KICK:
             active_stats = await self.viewers.count_active(stream.id)
             synced = active_stats["total"]
+        if live.is_live:
+            try:
+                from app.services.streaming_defense import record_viewer_sample
+                talking = int((await self.viewers.count_active(stream.id)).get("talking", 0))
+                async with self.db.begin_nested():
+                    await record_viewer_sample(self.db, stream, synced, talking)
+            except Exception as intel_exc:
+                logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
 
         return {
             "platform": stream.platform.value,

@@ -31,6 +31,7 @@ from app.api.v1 import (
     powerbi_analytics,
     twitchbots_soc,
     bot_registry,
+    streaming_defense,
     platform_health,
     viewer_flow,
     operations_research,
@@ -39,6 +40,7 @@ from app.api.v1 import (
     kick_integration,
     kick_bot,
     youtube_integration,
+    tiktok_integration,
     users,
     webhooks,
     widget,
@@ -179,15 +181,42 @@ async def _retry_database_startup(app: FastAPI) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    import os
+
     invalidate_settings_cache()
+    _is_vercel = os.getenv("VERCEL", "").lower() in ("1", "true")
     run_startup_checks()
-    logger.info("starting_application", env=get_settings().app_env)
+    logger.info(
+        "starting_application",
+        env=get_settings().app_env,
+        platform="vercel" if _is_vercel else "self_hosted",
+    )
     background_tasks = BackgroundTaskRegistry(logger)
     app.state.background_tasks = background_tasks
     app.state.database_ready = False
     _cfg = get_settings()
     try:
         from app.infrastructure.database.migrations import run_startup_migrations
+
+        # Vercel Functions are request-driven: initialize the existing Neon
+        # database, but never start persistent workers or infinite background loops.
+        if _is_vercel:
+            if _cfg.database_url.startswith("sqlite") or "localhost" in _cfg.database_url:
+                raise RuntimeError("DATABASE_URL must point to the existing Neon PostgreSQL database")
+            from app.infrastructure.database import models as _database_models  # noqa: F401
+
+            await init_database(engine)
+            await run_startup_migrations(engine)
+            async with engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+            app.state.database_ready = True
+            yield
+            from app.services.ai.openai_engine import close_openai_client
+            await close_openai_client()
+            await close_redis()
+            await dispose_database()
+            logger.info("vercel_function_shutdown")
+            return
 
         try:
             await init_database(engine)
@@ -392,6 +421,7 @@ app.include_router(twitch_chat_bot.router, prefix=API_PREFIX)
 app.include_router(kick_integration.router, prefix=API_PREFIX)
 app.include_router(kick_bot.router, prefix=API_PREFIX)
 app.include_router(youtube_integration.router, prefix=API_PREFIX)
+app.include_router(tiktok_integration.router, prefix=API_PREFIX)
 app.include_router(users.router, prefix=API_PREFIX)
 app.include_router(streams.router, prefix=API_PREFIX)
 app.include_router(widget.router, prefix=API_PREFIX)
@@ -409,6 +439,7 @@ app.include_router(live_intelligence.router, prefix=API_PREFIX)
 app.include_router(powerbi_analytics.router, prefix=API_PREFIX)
 app.include_router(twitchbots_soc.router, prefix=API_PREFIX)
 app.include_router(bot_registry.router, prefix=API_PREFIX)
+app.include_router(streaming_defense.router, prefix=API_PREFIX)
 app.include_router(platform_health.router, prefix=API_PREFIX)
 app.include_router(viewer_flow.router, prefix=API_PREFIX)
 app.include_router(operations_research.router, prefix=API_PREFIX)
