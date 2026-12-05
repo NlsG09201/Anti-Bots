@@ -234,7 +234,8 @@ class PlatformSyncService:
             try:
                 from app.services.streaming_defense import record_viewer_sample
                 talking = int((await self.viewers.count_active(stream.id)).get("talking", 0))
-                await record_viewer_sample(self.db, stream, synced, talking)
+                async with self.db.begin_nested():
+                    await record_viewer_sample(self.db, stream, synced, talking)
             except Exception as intel_exc:
                 logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
 
