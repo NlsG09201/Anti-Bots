@@ -117,7 +117,7 @@ async def register(
         email=data.email,
         username=data.username,
         hashed_password=hash_password(data.password),
-        role=UserRole.ADMIN,
+        role=UserRole.STREAMER,
         is_verified=True,
     )
     db.add(user)
