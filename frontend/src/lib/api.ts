@@ -1431,6 +1431,27 @@ export const api = {
         token,
       ),
   },
+  tiktok: {
+    setup: (token: ApiAuthToken) =>
+      request<{
+        configured: boolean;
+        redirect_uri: string;
+        register_at: string;
+        scope: string;
+        live_monitoring_available: boolean;
+        live_moderation_available: boolean;
+        hint: string;
+      }>("/api/v1/integrations/tiktok/setup", {}, token),
+    status: (token: ApiAuthToken) =>
+      request<{
+        configured: boolean;
+        connected: boolean;
+        channels: { id: string; channel_name: string; external_id: string; has_oauth: boolean; live_monitoring_available: boolean; live_moderation_available: boolean }[];
+        live_capabilities: string;
+      }>("/api/v1/integrations/tiktok/status", {}, token),
+    authorize: (token: ApiAuthToken) =>
+      request<{ authorization_url: string }>("/api/v1/integrations/tiktok/authorize", {}, token),
+  },
   aiIntel: {
     health: (token: ApiAuthToken) =>
       request<{
