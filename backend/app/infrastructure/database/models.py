@@ -570,5 +570,5 @@ class ThreatIndicator(Base):
     first_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    metadata: Mapped[dict] = mapped_column(JsonType, default=dict)
+    indicator_metadata: Mapped[dict] = mapped_column("metadata", JsonType, default=dict)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
