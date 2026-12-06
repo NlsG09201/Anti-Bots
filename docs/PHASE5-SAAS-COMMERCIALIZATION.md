@@ -91,3 +91,25 @@ Acceptance:
 ## Definition of done
 
 Phase 5 is ready for review when plan enforcement, subscription state, metering, onboarding, data-rights workflows and customer-facing status are implemented with passing tests; all provider capabilities are accurately labeled; and Phase 4 release blockers are closed. Creating a pricing screen or passing CI alone does not constitute a commercially ready SaaS.
+
+
+## Implementation progress (2026-12-06)
+
+The first backend increment is committed on `phase5/saas-commercialization`:
+
+- Added versioned Basic / Professional / Enterprise entitlement defaults in `backend/app/services/saas/entitlements.py`.
+- Added tenant-authenticated `GET /api/v1/saas/overview`, which reports plan allowances, active seats, registered channels, monthly event usage and explicitly reports billing as `setup_required`.
+- Added a server-side channel allowance check to `POST /api/v1/streams`. The tenant row is locked while the quota is checked to serialize concurrent channel creation.
+- Added a provider-neutral subscription state transition function and unit tests. It performs no payment-provider calls and does not persist subscriptions.
+- Added unit tests for plan resolution and state transitions.
+
+### Remaining work before this increment is complete
+
+- The current channel limit check covers `POST /streams`; the channel watch/monitor creation path and other resource creation paths still need the same enforcement.
+- Seat and monthly-event allowances are displayed but not yet enforced.
+- Plan defaults are technical starting values only; commercial pricing and final allowances require owner approval.
+- Subscription state is currently a pure transition contract, not a persisted subscription record. Signed billing webhooks, durable idempotency, event ordering and sandbox provider integration remain unimplemented.
+- Customer onboarding persistence/UI, data export/deletion, retention jobs and redacted support bundles remain pending.
+- No database migration, production payment setup, deployment or merge has been performed.
+
+The Phase 4 backend image scan is still a release blocker: the latest scan no longer reports the prior setuptools HIGH finding, but reports two HIGH Python package metadata findings (`jaraco.context` CVE-2026-23949 and `wheel` CVE-2026-24049). The API and worker image scan must pass before release readiness can be claimed.
