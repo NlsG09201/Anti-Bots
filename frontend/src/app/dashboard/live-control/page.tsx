@@ -28,7 +28,7 @@ type Viewer = {
 
 function csrfToken() {
   if (typeof document === "undefined") return "";
-  const match = document.cookie.match(/(?:^|;\\s*)ss_csrf_token=([^;]*)/);
+  const match = document.cookie.match(/(?:^|;\s*)ss_csrf_token=([^;]*)/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 
