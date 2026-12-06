@@ -125,6 +125,12 @@ function SettingsContent() {
     enabled: !!token,
   });
 
+  const { data: webhookDeliveries } = useQuery({
+    queryKey: ["webhook-deliveries"],
+    queryFn: () => api.webhooks.deliveries(token, 10),
+    enabled: !!token,
+  });
+
   const { data: kickSetup } = useQuery({
     queryKey: ["kick-setup"],
     queryFn: () => api.kick.setup(token),
@@ -513,6 +519,54 @@ function SettingsContent() {
           >
             {connectKick.isPending ? "Redirigiendo..." : "Conectar Kick"}
           </button>
+        )}
+      </section>
+
+      <section className="cyber-card space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-white">Historial de webhooks</h2>
+            <p className="text-xs text-cyber-muted">
+              Últimas entregas verificadas de las plataformas conectadas
+            </p>
+          </div>
+          <span className="text-xs text-cyber-muted">
+            {webhookDeliveries?.total ?? 0} registros
+          </span>
+        </div>
+        {webhookDeliveries?.items?.length ? (
+          <div className="space-y-2">
+            {webhookDeliveries.items.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded border border-cyber-border bg-cyber-bg p-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm text-white">
+                    {item.platform.toUpperCase()} · {item.event_type}
+                  </p>
+                  <p className="text-[11px] text-cyber-muted">
+                    {item.received_at ? new Date(item.received_at).toLocaleString("es-CO") : "Fecha no disponible"}
+                    {" · "}Intentos: {item.attempts}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded border border-cyber-border px-2 py-1 text-[10px] text-cyber-info">
+                    {item.status}
+                  </span>
+                  {item.last_error_code && (
+                    <span className="text-[10px] text-cyber-warning">
+                      {item.last_error_code}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-cyber-muted">
+            Todavía no hay entregas asociadas a esta organización.
+          </p>
         )}
       </section>
 
