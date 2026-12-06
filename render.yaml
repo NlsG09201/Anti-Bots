@@ -102,7 +102,7 @@ services:
     rootDir: backend
     dockerfilePath: ./Dockerfile.worker
     dockerContext: .
-    plan: free
+    plan: starter
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.9"
