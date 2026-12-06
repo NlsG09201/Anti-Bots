@@ -117,7 +117,7 @@ export default function IncidentCasesPage() {
   });
   const assignmentMutation = useMutation({
     mutationFn: () => api.cases.assign(token!, selectedId!, {
-      assignee_id: assigneeId === "unassigned" ? null : (assigneeId || selected?.assignee_id || null), queue: queueName.trim() || null,
+      assignee_id: assigneeId === "unassigned" ? null : (assigneeId || detailQuery.data?.assignee_id || null), queue: queueName.trim() || null,
     }),
     onSuccess: () => { setFeedback("Asignación actualizada."); refresh(); },
     onError: (error: Error) => setFeedback(error.message),
