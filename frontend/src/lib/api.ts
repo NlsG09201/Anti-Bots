@@ -1314,6 +1314,11 @@ export const api = {
           external_id: string;
           is_live: boolean;
           has_oauth: boolean;
+          connection_status?: string;
+          connection_last_checked_at?: string | null;
+          connection_error_code?: string | null;
+          granted_scopes?: string[];
+          token_expires_at?: string | null;
           can_disconnect: boolean;
           chat_events_ready: boolean;
           eventsub_subscriptions: Record<string, { status: string; message?: string }>;
