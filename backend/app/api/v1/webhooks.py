@@ -114,24 +114,8 @@ async def twitch_webhook(
         return {"challenge": data["challenge"]}
 
     if twitch_eventsub_message_type == "notification":
-        if settings.is_production and not redis_cache_is_configured():
-            logger.error("twitch_webhook_idempotency_unavailable")
-            return Response(status_code=503)
-        cache = RedisCache()
-        dedupe_key = "twitch:eventsub:" + twitch_eventsub_message_id
+        receipt = None
         try:
-            # Keep the claim beyond the whole signature timestamp acceptance
-            # window so a valid captured delivery cannot become processable again.
-            claimed = await cache.set_if_absent(
-                dedupe_key,
-                "processing",
-                ttl=_TWITCH_IDEMPOTENCY_PROCESSING_TTL_SECONDS,
-            )
-            if not claimed:
-                state = await cache.get(dedupe_key)
-                if state == "completed":
-                    return Response(status_code=204)
-                return Response(status_code=503)
             receipt, receipt_claimed = await claim_webhook_delivery(
                 db,
                 platform=Platform.TWITCH,
@@ -140,7 +124,6 @@ async def twitch_webhook(
                 raw_body=body,
             )
             if not receipt_claimed:
-                await cache.set(dedupe_key, "completed", ttl=86400)
                 return Response(status_code=204)
             try:
                 await _process_twitch_notification(
@@ -158,16 +141,9 @@ async def twitch_webhook(
                 )
                 raise
             await finish_webhook_delivery(db, receipt.id, succeeded=True)
-            await cache.set(dedupe_key, "completed", ttl=86400)
+        except ValueError:
+            return Response(status_code=409)
         except Exception as exc:
-            try:
-                await cache.delete(dedupe_key)
-            except Exception as cleanup_exc:
-                logger.error(
-                    "twitch_webhook_dedupe_cleanup_failed",
-                    message_id=twitch_eventsub_message_id,
-                    error_type=type(cleanup_exc).__name__,
-                )
             logger.error(
                 "twitch_webhook_processing_failed",
                 message_id=twitch_eventsub_message_id,
