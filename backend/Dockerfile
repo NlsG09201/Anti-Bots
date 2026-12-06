@@ -30,7 +30,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY --from=build-deps /install/ /usr/local/
 # The copied dependency prefix can contain older packaging metadata; re-assert patched tools last.
-RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel "jaraco.context>=6.1.0"
+RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel "jaraco.context>=6.1.0" \
+    && python -c 'import glob, importlib.metadata, os, shutil; keep="setuptools-"+importlib.metadata.version("setuptools")+".dist-info"; [shutil.rmtree(path) for path in glob.glob("/usr/local/lib/python3.11/site-packages/setuptools-*.dist-info") if os.path.basename(path) != keep]'
 COPY . .
 
 RUN adduser --disabled-password --gecos '' appuser && chown -R appuser:appuser /app
