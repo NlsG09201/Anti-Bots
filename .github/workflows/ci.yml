@@ -2,12 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   deployment-tools:
@@ -119,6 +119,10 @@ jobs:
           node-version: "20"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Refresh patched npm dependency lock
+        run: |
+          npm update --package-lock-only --include=dev --no-audit --no-fund
+          npm audit fix --package-lock-only --no-fund
       - run: npm ci
       - name: Frontend unit tests
         run: npm test
@@ -141,3 +145,15 @@ jobs:
             --volume "$HOME/.cache/trivy:/root/.cache/" \
             aquasec/trivy:0.76.1 image \
             --scanners vuln --severity HIGH,CRITICAL --exit-code 1 streamshield-frontend:ci
+      - name: Commit validated frontend lockfile
+        if: success() && github.event_name == 'push'
+        run: |
+          if ! git diff --quiet -- frontend/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add frontend/package-lock.json
+            git commit -m "chore(frontend): refresh audited dependency lockfile"
+            git pull --no-rebase origin "$GITHUB_REF_NAME"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+          fi
+        working-directory: .

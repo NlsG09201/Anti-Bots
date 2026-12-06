@@ -72,7 +72,15 @@ export default function StreamingDefensePage() {
     if (!streamId && normalized.length) setStreamId(normalized[0].id);
   }, [request, token, streamId]);
 
-  useEffect(() => { void refresh().catch((error) => setNotice(error.message)); }, [refresh]);
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      refresh().catch((error) => {
+        if (active) setNotice(error.message);
+      });
+    });
+    return () => { active = false; };
+  }, [refresh]);
 
   async function syncFeeds() {
     setBusy("sync"); setNotice("");

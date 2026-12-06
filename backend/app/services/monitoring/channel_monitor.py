@@ -258,7 +258,7 @@ class ChannelMonitorService:
         try:
             from app.services.streaming_defense import record_viewer_sample
             async with self.db.begin_nested():
-                    await record_viewer_sample(self.db, stream, len(chatters_data), summary.get("talking_count", 0))
+                await record_viewer_sample(self.db, stream, len(chatters_data), summary.get("talking_count", 0))
         except Exception as intel_exc:
             logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
         counts = await self.viewers.count_active(stream.id)
@@ -345,7 +345,7 @@ class ChannelMonitorService:
             try:
                 from app.services.streaming_defense import record_viewer_sample
                 async with self.db.begin_nested():
-                await record_viewer_sample(self.db, stream, counts["total"], counts["talking"])
+                    await record_viewer_sample(self.db, stream, counts["total"], counts["talking"])
             except Exception as intel_exc:
                 logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
             return summary
@@ -359,7 +359,8 @@ class ChannelMonitorService:
         counts = await self.viewers.count_active(stream.id)
         try:
             from app.services.streaming_defense import record_viewer_sample
-            await record_viewer_sample(self.db, stream, counts["total"], counts["talking"])
+            async with self.db.begin_nested():
+                await record_viewer_sample(self.db, stream, counts["total"], counts["talking"])
         except Exception as intel_exc:
             logger.warning("streaming_defense_viewer_sample_failed", error_type=type(intel_exc).__name__)
         summary["chatters_synced"] = sync_stats["total_synced"]
