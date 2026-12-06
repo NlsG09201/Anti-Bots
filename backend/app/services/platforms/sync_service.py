@@ -68,8 +68,7 @@ class PlatformSyncService:
         except Exception as exc:
             if stream.platform != Platform.KICK:
                 raise
-            # A transient OAuth/status API failure must not prevent reading the
-            # public active-chat roster or erase the last known live status.
+            # Preserve the last known live status during transient Kick API errors.
             live_status_error = type(exc).__name__
             live = LiveStatus(
                 is_live=bool(stream.is_live),
@@ -163,12 +162,12 @@ class PlatformSyncService:
                 kick_subscription_status = (
                     "failed" if meta.get("kick_webhook_subscription_error") else "pending"
                 )
-            elif not should_subscribe_kick:
+            else:
                 kick_subscription_status = "not_authorized"
+
         if stream.platform == Platform.YOUTUBE:
             meta = dict(stream.settings or {})
             if live.external_live_id:
-                # YouTube distingue el ID del canal del ID del video en directo.
                 meta["live_video_id"] = live.external_live_id
             else:
                 meta.pop("live_video_id", None)
@@ -177,27 +176,8 @@ class PlatformSyncService:
         kick_activity_window = False
         if live.is_live or (stream.platform == Platform.KICK and live_status_error):
             if stream.platform == Platform.KICK:
-                # Read only signature-verified chat.message.sent deliveries;
-                # combine them with the best-effort active-chat roster when
-                # Kick's web endpoint is reachable.
+                # Kick chat authors are sourced only from verified webhook deliveries.
                 chatters = await self._recent_kick_chatters(stream.id)
-                active_chatters = await adapter.fetch_viewers(stream)
-                by_user = {
-                    str(chatter.get("username") or chatter.get("user_id") or "").casefold(): chatter
-                    for chatter in chatters
-                }
-                for snapshot in active_chatters:
-                    username = snapshot.platform_username or snapshot.platform_user_id
-                    key = str(username).casefold()
-                    existing = by_user.get(key)
-                    chatter = {
-                        "username": username,
-                        "user_id": snapshot.platform_user_id,
-                        "source": "kick_chat",
-                        "messages": int((existing or {}).get("messages", 0)),
-                    }
-                    by_user[key] = chatter
-                chatters = list(by_user.values())
                 kick_activity_window = True
             else:
                 snapshots = await adapter.fetch_viewers(stream)
@@ -211,14 +191,11 @@ class PlatformSyncService:
                     if snap.is_in_chat and (snap.platform_username or snap.platform_user_id)
                 ]
         else:
-            # Un canal confirmado offline no debe conservar participantes activos.
             chatters = []
 
         sync_stats = await self.viewers.sync_chat_presence(
             stream.id,
             chatters,
-            # Kick lists message authors from the recent webhook window, not
-            # every person present in chat or silent viewers.
             full_resync=(
                 stream.platform != Platform.KICK
                 or kick_activity_window
@@ -241,17 +218,7 @@ class PlatformSyncService:
                 if stream.platform == Platform.KICK
                 else stream.platform.value
             ),
-            **(
-                {
-                    "chat_subscription": kick_subscription_status,
-                }
-                if stream.platform == Platform.KICK
-                else {}
-            ),
+            **({"chat_subscription": kick_subscription_status} if stream.platform == Platform.KICK else {}),
             **({"chat_activity_window_minutes": 30} if stream.platform == Platform.KICK else {}),
-            **(
-                {"live_status_error": live_status_error}
-                if live_status_error
-                else {}
-            ),
+            **({"live_status_error": live_status_error} if live_status_error else {}),
         }
