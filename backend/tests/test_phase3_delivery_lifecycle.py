@@ -7,11 +7,14 @@ from httpx import AsyncClient
 import pytest
 from sqlalchemy import select
 
+from app.core.security import create_access_token
 from app.infrastructure.database.models import (
     ConnectionStatus,
     Platform,
     PlatformConnection,
     Tenant,
+    User,
+    UserRole,
     WebhookDelivery,
 )
 from app.services.platform_connection_lifecycle import (
@@ -186,3 +189,53 @@ async def test_signed_unsupported_kick_delivery_is_recorded_as_ignored(
     assert receipt is not None
     assert receipt.status == "ignored"
     assert receipt.attempts == 1
+
+
+@pytest.mark.asyncio
+async def test_webhook_delivery_history_is_tenant_scoped(client: AsyncClient, db_session):
+    tenant_a = Tenant(name="Webhook tenant A", slug=f"webhook-a-{uuid4().hex[:8]}")
+    tenant_b = Tenant(name="Webhook tenant B", slug=f"webhook-b-{uuid4().hex[:8]}")
+    user = User(
+        tenant_id=tenant_a.id,
+        email=f"webhook-{uuid4().hex[:8]}@test.local",
+        username="webhook-admin",
+        hashed_password="unused",
+        role=UserRole.ADMIN,
+    )
+    db_session.add_all([tenant_a, tenant_b, user])
+    await db_session.flush()
+    own = WebhookDelivery(
+        platform=Platform.TWITCH,
+        delivery_id=f"own-{uuid4().hex}",
+        idempotency_key=f"own-{uuid4().hex}",
+        event_type="channel.follow",
+        tenant_id=tenant_a.id,
+        status="processed",
+        attempts=1,
+        payload_sha256="a" * 64,
+    )
+    other = WebhookDelivery(
+        platform=Platform.KICK,
+        delivery_id=f"other-{uuid4().hex}",
+        idempotency_key=f"other-{uuid4().hex}",
+        event_type="chat.message.sent",
+        tenant_id=tenant_b.id,
+        status="failed",
+        attempts=2,
+        payload_sha256="b" * 64,
+    )
+    db_session.add_all([own, other])
+    await db_session.flush()
+    token = create_access_token(str(user.id), str(tenant_a.id), user.role.value)
+
+    response = await client.get(
+        "/api/v1/webhooks/deliveries",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 1
+    assert [item["id"] for item in payload["items"]] == [str(own.id)]
+    assert payload["items"][0]["platform"] == "twitch"
+    assert "payload_sha256" not in payload["items"][0]
