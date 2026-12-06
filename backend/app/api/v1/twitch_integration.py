@@ -435,7 +435,13 @@ async def twitch_callback(
         account_display_name=user_info.get("display_name", login),
         granted_scopes=token_data.get("scope") or [],
         token_expires_at=datetime.fromisoformat(token_expires_at),
-        status=ConnectionStatus.CONNECTED,
+        status=(
+            ConnectionStatus.CONNECTED
+            if eventsub_report and all(
+                item.get("status") == "enabled" for item in eventsub_report.values()
+            )
+            else ConnectionStatus.DEGRADED
+        ),
         metadata={
             "eventsub_configured": bool(settings.twitch_eventsub_callback_url and settings.twitch_webhook_secret),
             "eventsub_subscription_count": sum(
