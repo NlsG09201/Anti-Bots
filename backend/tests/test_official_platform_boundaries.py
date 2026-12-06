@@ -41,3 +41,26 @@ def test_kick_webhook_catalog_and_oauth_scope_match_documented_contract():
         "kicks.gifted",
     }
     assert "events:subscribe" in DEFAULT_SCOPES.split()
+
+
+def test_source_contains_no_private_platform_endpoints():
+    """Only documented platform APIs may be called; no web-client endpoints."""
+    from pathlib import Path
+
+    banned = (
+        "kick.com/api/v1",
+        "kick.com/api/v2",
+        "web.kick.com",
+        "tiktok.com/api",
+        "passport.twitch.tv",
+        "gql.twitch.tv",
+    )
+    app_dir = Path(__file__).resolve().parents[1] / "app"
+    offenders = [
+        f"{path.relative_to(app_dir)}: {needle}"
+        for path in app_dir.rglob("*.py")
+        for needle in banned
+        if needle in path.read_text(encoding="utf-8", errors="ignore")
+    ]
+
+    assert offenders == []
