@@ -96,8 +96,13 @@ async def create_stream(
     if existing:
         return _as_stream_response(existing, current_user)
 
-    tenant = await db.get(Tenant, current_user.tenant_id)
-    if tenant is None or not tenant.is_active:
+    tenant_result = await db.execute(
+        select(Tenant)
+        .where(Tenant.id == current_user.tenant_id, Tenant.is_active.is_(True))
+        .with_for_update()
+    )
+    tenant = tenant_result.scalar_one_or_none()
+    if tenant is None:
         raise HTTPException(status_code=404, detail="Workspace not found")
     await enforce_channel_entitlement(db, current_user.tenant_id, tenant.settings)
 
