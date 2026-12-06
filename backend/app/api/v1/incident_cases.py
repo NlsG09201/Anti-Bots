@@ -354,6 +354,8 @@ async def case_report(case_id: UUID, current_user: AnalystUser, db: AsyncSession
         details = dict(event.details or {})
         if event.action == "incident_case.note_added" and not details.get("customer_visible", False):
             continue
+        if event.action == "incident_case.evidence_added":
+            details.pop("reference", None)
         safe_events.append({
             "type": event.action, "created_at": event.created_at.isoformat(),
             "details": details,
