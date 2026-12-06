@@ -7,8 +7,7 @@ const isUsableApiTarget = (value) =>
   Boolean(
     value &&
       !value.includes("localhost") &&
-      !value.includes("127.0.0.1") &&
-      !value.includes(".invalid"),
+      !value.includes("127.0.0.1"),
   );
 
 const configuredApi = [
