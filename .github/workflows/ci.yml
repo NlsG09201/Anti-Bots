@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening]
+    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening, phase3/connection-lifecycle-webhook-ledger-v2, phase4/production-resilience-security-observability, phase5/saas-commercialization]
   pull_request:
-    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening]
+    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening, phase3/connection-lifecycle-webhook-ledger-v2, phase4/production-resilience-security-observability, phase5/saas-commercialization]
 
 permissions:
   contents: write

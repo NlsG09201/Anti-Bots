@@ -2,10 +2,9 @@ FROM python:3.11-slim AS build-deps
 
 WORKDIR /build
 
-# Keep Python's bundled packaging tools patched in both build and runtime layers.
+# Build tooling is isolated in this stage and is not copied into the runtime image.
 RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel "jaraco.context>=6.1.0"
 
-# Compilers and headers are only needed when pip builds a wheel.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc libpq-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -13,16 +12,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --prefix=/install -r requirements.txt
-# Do not copy the build-time setuptools metadata into the runtime layer.
-RUN find /install -type d -name 'setuptools-*.dist-info' -prune -exec rm -rf {} +
 
 FROM python:3.11-slim AS runtime
 
 WORKDIR /app
 
-RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel "jaraco.context>=6.1.0"
-
-# Weka requires a JVM. Keep only runtime libraries in the production image.
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
@@ -31,9 +25,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build-deps /install/ /usr/local/
-# The copied dependency prefix can contain older packaging metadata; re-assert patched tools last.
-RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel "jaraco.context>=6.1.0" \
-    && python -c 'import glob, importlib.metadata, os, shutil; keep="setuptools-"+importlib.metadata.version("setuptools")+".dist-info"; [shutil.rmtree(path) for path in glob.glob("/usr/local/lib/python3.11/site-packages/setuptools-*.dist-info") if os.path.basename(path) != keep]'
+
+# Replace every setuptools copy that may have come from the base image or
+# dependency prefix, then verify the installed distribution before shipping.
+RUN find /usr/local/lib/python3.11/site-packages -maxdepth 1 \
+      \( -type d -name 'setuptools' -o -type d -name 'setuptools-*.dist-info' -o -type d -name 'setuptools*.egg-info' \) \
+      -prune -exec rm -rf {} + \
+    && python -m pip install --no-cache-dir --no-deps --force-reinstall "setuptools==80.9.0" \
+    && python -c 'import importlib.metadata as m; v=m.version("setuptools"); assert v == "80.9.0", f"unexpected setuptools version: {v}"; print(f"Verified setuptools {v}")'
+
 COPY . .
 
 RUN adduser --disabled-password --gecos '' appuser && chown -R appuser:appuser /app
