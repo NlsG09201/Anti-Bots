@@ -53,6 +53,14 @@ async def run_worker() -> None:
     orch = get_platform_monitor_orchestrator()
     await orch.start()
 
+    # Durable Redis Streams and pub/sub consumers run only in this persistent worker.
+    from app.workers.pipeline_consumer import start_pipeline_consumer, stop_pipeline_consumer
+    from app.workers.realtime_subscriber import start_realtime_subscriber, stop_realtime_subscriber
+
+    await start_pipeline_consumer()
+    await start_realtime_subscriber()
+    logger.info("event_consumers_started_in_worker")
+
     if settings.platform_health_enabled:
         from app.services.platform_health.engine import get_platform_health_engine
 
@@ -90,6 +98,8 @@ async def run_worker() -> None:
     await _shutdown.wait()
 
     logger.info("platform_monitor_worker_shutting_down")
+    await stop_pipeline_consumer()
+    await stop_realtime_subscriber()
     # Cancel arq task
     if arq_task:
         arq_task.cancel()
