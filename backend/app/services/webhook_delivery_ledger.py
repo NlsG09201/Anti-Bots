@@ -15,6 +15,8 @@ from app.infrastructure.database.models import (
 )
 
 
+_MAX_DELIVERY_ATTEMPTS = 10
+
 _FINAL_STATES = {
     WebhookDeliveryStatus.PROCESSED.value,
     WebhookDeliveryStatus.IGNORED.value,
@@ -53,6 +55,10 @@ async def claim_webhook_delivery(
                 updated_at = updated_at.replace(tzinfo=timezone.utc)
             if updated_at is not None and datetime.now(timezone.utc) - updated_at < timedelta(minutes=5):
                 return existing, False
+        if existing.attempts >= _MAX_DELIVERY_ATTEMPTS:
+            existing.status = WebhookDeliveryStatus.DEAD_LETTER.value
+            await db.commit()
+            return existing, False
         existing.status = WebhookDeliveryStatus.PROCESSING.value
         existing.attempts += 1
         existing.last_error_code = None
