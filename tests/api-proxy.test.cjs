@@ -71,9 +71,24 @@ test("gateway streams POST body and preserves multiple Set-Cookie headers", asyn
 });
 
 test("gateway rejects WebSocket upgrades instead of pretending to proxy them", async () => {
-  const response = await fetch(`${gatewayUrl}/ws/live`, {
-    headers: { upgrade: "websocket", connection: "Upgrade" },
+  const target = new URL(`${gatewayUrl}/ws/live`);
+  const response = await new Promise((resolve, reject) => {
+    const request = http.request({
+      hostname: target.hostname,
+      port: target.port,
+      path: target.pathname,
+      headers: { connection: "Upgrade", upgrade: "websocket" },
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => resolve({
+        status: res.statusCode,
+        body: Buffer.concat(chunks).toString("utf8"),
+      }));
+    });
+    request.on("error", reject);
+    request.end();
   });
   assert.equal(response.status, 426);
-  assert.match((await response.json()).error, /persistent Render API host/i);
+  assert.match(JSON.parse(response.body).error, /persistent Render API host/i);
 });
