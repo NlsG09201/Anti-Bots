@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Tasks for StreamShield Azure Phase 1, with Fabric and Power BI deferred.",
+  "tasks": [
+    {
+      "type": "setupBaseline",
+      "id": "001-setup-baseline",
+      "description": "Capture current behavior of the in-scope Python backend before Azure migration.",
+      "requirements": "Create a frozen behavior specification and mock/real decision table for external dependencies used by migration verification. Operate on a snapshot of backend/ only. Do not modify application code.",
+      "snapshotFolder": "backend/"
+    },
+    {
+      "type": "infrastructure",
+      "id": "002-infrastructure-bicep",
+      "description": "Prepare and validate the Azure infrastructure design without provisioning.",
+      "requirements": "Prepare and locally validate a deployable Bicep design for Azure Container Apps API and worker, PostgreSQL, Azure Managed Redis, private networking, monitoring, registry, and app configuration. Keep provisioning disabled in this planning task. Target the enabled Azure for Students subscription in East US 2; no resource group exists. The user authorized an isolated one-day trial despite unverified costs and accepts possible charges above US$50; do not claim a hard spending cap. Use an empty database; do not copy production data. Do not include secrets or connection strings. Fabric and Power BI integration are deferred.",
+      "dependencies": [],
+      "iacType": "bicep",
+      "provision": false,
+      "skills": [
+        {
+          "name": "infrastructure-bicep-generation",
+          "location": "builtin"
+        }
+      ]
+    },
+    {
+      "type": "transform",
+      "id": "003-transform-postgresql-to-azure",
+      "description": "Move the operational and dimensional PostgreSQL database to Azure.",
+      "requirements": "Configure the in-scope Python backend to use Azure Database for PostgreSQL. The trial database starts empty and the application initializes its schema; do not copy production data or claim historical warehouse parity. Verify application behavior and analytics queries against the initialized schema. Use the supported Azure authentication method and document connection/security requirements. Do not migrate or enable BigQuery, Fabric, or Power BI embedding. Do not include credentials or resource IDs.",
+      "dependencies": [],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "transform",
+      "id": "004-transform-redis-to-azure",
+      "description": "Move the StreamShield API and worker Redis connectivity to Azure Managed Redis.",
+      "requirements": "Migrate Redis connectivity while preserving queue, cache, worker, and required TCP behavior. Use managed identity and TLS where supported; document private network access and failover. Do not provision Azure resources or include secrets or resource IDs.",
+      "dependencies": [
+        "003-transform-postgresql-to-azure"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "integrationTest",
+      "id": "005-integrationTest",
+      "description": "Build integration tests for the migrated Azure services and verify application behavior.",
+      "requirements": "Use mock mode while no Azure environment is available. Verify API/worker service boundaries, PostgreSQL and Redis behavior, health/readiness, and analytics queries against the PostgreSQL dimensional warehouse. Reuse the frozen behavior specification and external-dependency decision table from setupBaseline. Do not provision resources or store identifiers, connection strings, or secrets. Do not claim a live Azure verification.",
+      "dependencies": [
+        "001-setup-baseline",
+        "002-infrastructure-bicep",
+        "003-transform-postgresql-to-azure",
+        "004-transform-redis-to-azure"
+      ]
+    },
+    {
+      "type": "security",
+      "id": "006-security-cve-remediation",
+      "description": "Scan and remediate dependency vulnerabilities in the in-scope backend migration.",
+      "requirements": "Scan dependencies for the Python backend and remediate applicable vulnerabilities with patched versions. Verify relevant builds and tests. Exclude backend-spring and unrelated security scope.",
+      "dependencies": [
+        "003-transform-postgresql-to-azure",
+        "004-transform-redis-to-azure",
+        "005-integrationTest"
+      ],
+      "successCriteria": {
+        "passBuild": "true",
+        "generateNewUnitTests": "false",
+        "passUnitTests": "true"
+      }
+    },
+    {
+      "type": "deployment",
+      "id": "007-deployment-azure-container-apps",
+      "description": "Deploy the Python API and worker to Azure Container Apps after technical readiness and cleanup gates pass.",
+      "requirements": "Deploy an isolated Azure trial in the confirmed window, 25 November 2026 18:00 through 26 November 2026 18:00 UTC-05:00; the user confirmed to keep this start time rather than deploy immediately. Use an empty database; do not access or copy production data. The user explicitly accepted unverified costs and possible charges above US$50; do not claim a hard spending cap. Keep Vercel/Render production unchanged; configure only a Preview if authorized and available. Use East US 2. Before provisioning, complete and validate private networking, identity/authentication, immutable real API/worker images, secure app settings, health checks, and reliable deletion of only the dedicated trial resource group at the end. Run `what-if` before apply and stop on any failed readiness check. Fabric/Power BI remain deferred.",
+      "dependencies": [
+        "002-infrastructure-bicep",
+        "003-transform-postgresql-to-azure",
+        "004-transform-redis-to-azure",
+        "005-integrationTest",
+        "006-security-cve-remediation"
+      ],
+      "targetAzureService": "Azure Container Apps",
+      "resourceStatus": "Azure for Students subscription is enabled; no resource group or Container App exists. Required providers are registered. Cost Management returns HTTP 404; the user explicitly accepts resulting cost uncertainty and possible charges above US$50. The user confirmed the 25 November 18:00 to 26 November 18:00 UTC-05:00 window and an empty database. Bicep remains incomplete and has not passed Azure what-if; private networking, identity/auth, ACR image publishing/pull, app settings, and reliable timed deletion remain unresolved. Docker Desktop is currently not running. Vercel/Render production remain unchanged.",
+      "deploymentTool": "bicep",
+      "skills": [
+        {
+          "name": "azcli-containerapp-deploy",
+          "location": "builtin"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "planName": "azure-powerbi",
+    "projectName": "Anti-Bots / StreamShield",
+    "language": "python",
+    "createdAt": "2026-11-24T16:59:49-05:00",
+    "version": "1.0"
+  }
+}
