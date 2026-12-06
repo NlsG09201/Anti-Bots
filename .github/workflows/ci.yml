@@ -22,6 +22,18 @@ jobs:
       - name: Compile deployment scripts
         run: python -m compileall -q deploy
 
+  api-gateway:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check Vercel API gateway syntax
+        run: node --check 'api/[...path].js'
+      - name: Test Vercel API gateway forwarding
+        run: node --test tests/api-proxy.test.cjs
+
   spring-backend:
     runs-on: ubuntu-latest
     defaults:
