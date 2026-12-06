@@ -40,6 +40,27 @@ class Platform(str, enum.Enum):
     TIKTOK = "tiktok"
 
 
+class ConnectionStatus(str, enum.Enum):
+    """Seven explicit lifecycle states for a tenant's platform connection."""
+    NOT_CONFIGURED = "not_configured"
+    PENDING_AUTHORIZATION = "pending_authorization"
+    CONNECTED = "connected"
+    DEGRADED = "degraded"
+    REAUTHORIZATION_REQUIRED = "reauthorization_required"
+    DISCONNECTED = "disconnected"
+    ERROR = "error"
+
+
+class WebhookDeliveryStatus(str, enum.Enum):
+    RECEIVED = "received"
+    PROCESSING = "processing"
+    PROCESSED = "processed"
+    RETRYING = "retrying"
+    FAILED = "failed"
+    IGNORED = "ignored"
+    DEAD_LETTER = "dead_letter"
+
+
 class AttackType(str, enum.Enum):
     VIEWBOT = "viewbot"
     FOLLOWBOT = "followbot"
@@ -194,6 +215,63 @@ class StreamEvent(UUIDMixin, TimestampMixin, Base):
     raw_payload: Mapped[Optional[dict]] = mapped_column(JsonType)
 
     stream: Mapped["Stream"] = relationship(back_populates="events")
+
+
+class PlatformConnection(UUIDMixin, TimestampMixin, Base):
+    """Tenant-scoped status and capability metadata; OAuth secrets stay in the existing vault/settings."""
+    __tablename__ = "platform_connections"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "platform", "external_account_id",
+            name="uq_platform_connection_tenant_account",
+        ),
+        Index("ix_platform_connections_tenant_status", "tenant_id", "status"),
+        Index("ix_platform_connections_platform_checked", "platform", "last_checked_at"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    platform: Mapped[Platform] = mapped_column(Enum(Platform), nullable=False)
+    external_account_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    account_display_name: Mapped[Optional[str]] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default=ConnectionStatus.NOT_CONFIGURED.value)
+    granted_scopes: Mapped[list] = mapped_column(JsonType, default=list, nullable=False)
+    token_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    connected_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_error_code: Mapped[Optional[str]] = mapped_column(String(80))
+    connection_metadata: Mapped[dict] = mapped_column(JsonType, default=dict, nullable=False)
+
+
+class WebhookDelivery(UUIDMixin, TimestampMixin, Base):
+    """Durable, tenant-aware webhook receipt ledger; stores a digest, not raw payloads."""
+    __tablename__ = "webhook_deliveries"
+    __table_args__ = (
+        UniqueConstraint("platform", "idempotency_key", name="uq_webhook_delivery_idempotency"),
+        UniqueConstraint("platform", "delivery_id", name="uq_webhook_delivery_provider_id"),
+        Index("ix_webhook_deliveries_status_received", "status", "received_at"),
+        Index("ix_webhook_deliveries_tenant_received", "tenant_id", "received_at"),
+        Index("ix_webhook_deliveries_stream_received", "stream_id", "received_at"),
+    )
+
+    platform: Mapped[Platform] = mapped_column(Enum(Platform), nullable=False)
+    delivery_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    tenant_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("tenants.id", ondelete="SET NULL")
+    )
+    stream_id: Mapped[Optional[UUID]] = mapped_column(
+        PGUUID(as_uuid=True), ForeignKey("streams.id", ondelete="SET NULL")
+    )
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default=WebhookDeliveryStatus.RECEIVED.value)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    processed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    next_retry_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    last_error_code: Mapped[Optional[str]] = mapped_column(String(80))
 
 
 class KickWebhookEvent(UUIDMixin, TimestampMixin, Base):
