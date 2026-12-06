@@ -42,6 +42,7 @@ export default function Home() {
             <a href="#protection" className="transition-colors hover:text-cyber-text">Protection</a>
             <a href="#platforms" className="transition-colors hover:text-cyber-text">Platforms</a>
             <a href="#workflow" className="transition-colors hover:text-cyber-text">How it works</a>
+            <Link href="/pricing" className="transition-colors hover:text-cyber-text">Pricing</Link>
           </div>
           <Link href="/login" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-cyber-border bg-cyber-surface px-4 text-sm font-semibold transition-colors hover:border-cyber-accent/50 hover:text-cyber-accent">
             Sign in <ArrowRight size={15} />

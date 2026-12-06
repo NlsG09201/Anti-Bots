@@ -509,6 +509,26 @@ export const api = {
       await request("/api/v1/auth/logout", { method: "POST" }, token, API_URL);
       setAccessToken(null);
     },
+    deleteAccount: async (token: ApiAuthToken, password: string) => {
+      const data = await request<{
+        status: string;
+        deletion_type: string;
+        message: string;
+      }>(
+        "/api/v1/auth/delete-account",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            password,
+            confirmation: "DELETE MY ACCOUNT",
+          }),
+        },
+        token,
+        API_URL,
+      );
+      setAccessToken(null);
+      return data;
+    },
     me: (token: ApiAuthToken) =>
       request<{ id: string; email: string; username: string; role: string }>(
         "/api/v1/auth/me",

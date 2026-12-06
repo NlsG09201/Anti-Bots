@@ -153,11 +153,17 @@ class Settings(BaseSettings):
     cloudflare_zone_id: str = ""
 
     abuseipdb_api_key: str = ""
+    ipinfo_api_key: str = ""
+    ip2location_db_path: str = ""
     ipqualityscore_api_key: str = ""
     virustotal_api_key: str = ""
     maxmind_license_key: str = ""
+    maxmind_city_db_path: str = ""
+    maxmind_asn_db_path: str = ""
     geoip_database_path: str = "/app/data/GeoLite2-City.mmdb"
     geoip_asn_database_path: str = "/app/data/GeoLite2-ASN.mmdb"
+    spamhaus_enabled: bool = True
+    tor_detection_enabled: bool = True
 
     threat_intel_cache_ttl_seconds: int = 3600
     threat_intel_cache_ttl_high_risk: int = 7200

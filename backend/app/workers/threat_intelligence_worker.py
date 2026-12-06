@@ -7,10 +7,13 @@ import asyncio
 from datetime import datetime, timedelta
 
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import func, select
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.infrastructure.cache.redis_client import get_redis
+from app.infrastructure.database.models import Attack, Stream
+from app.infrastructure.database.session import AsyncSessionLocal
 from app.services.threat_correlation import ThreatCorrelationEngine
 from app.services.alert_engine import AlertEngine, AlertType, AlertSeverity
 from app.ai_intel.reputation.network_score import NetworkReputationScorer
@@ -144,31 +147,78 @@ class ThreatIntelligenceWorker:
         Can be called on-demand or scheduled.
         """
         try:
+            cutoff = datetime.now() - timedelta(hours=time_period_hours)
+            async with AsyncSessionLocal() as db:
+                stream = await db.scalar(
+                    select(Stream).where(
+                        Stream.id == UUID(stream_id),
+                        Stream.tenant_id == UUID(tenant_id),
+                    )
+                )
+                attacks = (
+                    await db.execute(
+                        select(Attack)
+                        .where(
+                            Attack.stream_id == UUID(stream_id),
+                            Attack.created_at >= cutoff,
+                        )
+                        .order_by(Attack.created_at.desc())
+                        .limit(1000)
+                    )
+                ).scalars().all()
+
+            breakdown = {
+                "viewbot_attacks": sum(
+                    1 for attack in attacks
+                    if attack.attack_type.value == "viewbot"
+                ),
+                "chat_spam_attacks": sum(
+                    1 for attack in attacks
+                    if attack.attack_type.value == "spam"
+                ),
+                "vpn_surge": 0,
+                "datacenter_surge": 0,
+            }
+            risk_scores = [float(attack.risk_score) for attack in attacks]
+            top_ips = {}
+            for attack in attacks:
+                for ip in attack.source_ips or []:
+                    top_ips[ip] = top_ips.get(ip, 0) + 1
+            top_threat_ips = [
+                {"ip": ip, "count": count}
+                for ip, count in sorted(top_ips.items(), key=lambda item: item[1], reverse=True)[:10]
+            ]
             report = {
                 "stream_id": stream_id,
                 "tenant_id": tenant_id,
                 "period_hours": time_period_hours,
                 "generated_at": datetime.now().isoformat(),
                 "summary": {
-                    "total_threats_detected": 0,
-                    "critical_alerts": 0,
-                    "high_alerts": 0,
-                    "average_risk_score": 0,
-                    "peak_risk_score": 0,
+                    "total_threats_detected": len(attacks),
+                    "critical_alerts": sum(
+                        1 for attack in attacks
+                        if attack.severity.value == "critical"
+                    ),
+                    "high_alerts": sum(
+                        1 for attack in attacks
+                        if attack.severity.value == "high"
+                    ),
+                    "average_risk_score": (
+                        round(sum(risk_scores) / len(risk_scores), 2)
+                        if risk_scores else 0
+                    ),
+                    "peak_risk_score": max(risk_scores) if risk_scores else 0,
                 },
-                "threat_breakdown": {
-                    "viewbot_attacks": 0,
-                    "chat_spam_attacks": 0,
-                    "vpn_surge": 0,
-                    "datacenter_surge": 0,
-                },
-                "top_threat_ips": [],
-                "recommendations": [],
+                "threat_breakdown": breakdown,
+                "top_threat_ips": top_threat_ips,
+                "recommendations": (
+                    ["Review attacks with evidence before taking destructive action."]
+                    if attacks else []
+                ),
+                "stream_status": (
+                    "live" if stream and stream.is_live else "offline"
+                ) if stream else "stream_not_found",
             }
-
-            # Would query database for historical data
-            # and populate the report
-
             return report
 
         except Exception as exc:

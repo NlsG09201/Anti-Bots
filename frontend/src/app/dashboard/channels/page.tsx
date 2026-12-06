@@ -317,6 +317,24 @@ function ChannelSection({
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {stream.is_live && (
+                <a
+                  href={
+                    stream.platform === "twitch"
+                      ? `https://www.twitch.tv/${encodeURIComponent(stream.login || stream.channel_name)}`
+                      : stream.platform === "kick"
+                        ? `https://kick.com/${encodeURIComponent(stream.login || stream.channel_name)}`
+                        : stream.platform === "youtube"
+                          ? `https://www.youtube.com/channel/${encodeURIComponent(stream.external_id || "")}`
+                          : `https://www.tiktok.com/@${encodeURIComponent(stream.login || stream.channel_name)}`
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-cyber-border text-cyber-accent"
+                >
+                  Abrir directo oficial
+                </a>
+              )}
               {showOAuthActions && stream.can_manage && (stream.platform === "twitch" || stream.platform === "kick") && (
                 <>
                   <button

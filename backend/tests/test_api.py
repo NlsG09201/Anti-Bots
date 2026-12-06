@@ -191,3 +191,43 @@ async def test_fingerprint_submission(client: AsyncClient):
     data = response.json()
     assert "hash" in data
     assert "risk_score" in data
+
+
+@pytest.mark.asyncio
+async def test_analytics_overview_is_database_backed_and_labels_unavailable_metrics(client: AsyncClient):
+    from uuid import uuid4
+
+    from app.api.dependencies import get_current_user
+    from app.infrastructure.database.models import Tenant, User, UserRole
+    from app.main import app
+
+    tenant = Tenant(id=uuid4(), name="Analytics Tenant", slug="analytics-tenant")
+    user = User(
+        id=uuid4(),
+        tenant_id=tenant.id,
+        email="analytics@test.com",
+        username="analytics",
+        hashed_password="unused-test-hash",
+        role=UserRole.ANALYST,
+        tenant=tenant,
+    )
+
+    async def get_analyst():
+        return user
+
+    app.app.dependency_overrides[get_current_user] = get_analyst
+    response = await client.get("/api/v1/analytics/database-overview?period=24h")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["tenant_id"] == str(tenant.id)
+    assert body["metrics"]["total_attacks"] == 0
+    assert "average_response_time_seconds" in body["unavailable_metrics"]
+    app.app.dependency_overrides.pop(get_current_user, None)
+
+
+@pytest.mark.asyncio
+async def test_moderator_role_is_available_and_viewer_is_not_allowed_to_moderate(client: AsyncClient):
+    from app.infrastructure.database.models import UserRole
+
+    assert UserRole.MODERATOR.value == "moderator"

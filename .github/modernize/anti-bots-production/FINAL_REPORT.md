@@ -36,3 +36,16 @@
 - AI: `OPENAI_API_KEY` and model/cost settings.
 - Database/cache: `DATABASE_URL`, `REDIS_URL`.
 - Optional threat intelligence: `IPINFO_API_KEY`, `IP2LOCATION_DB_PATH`, `IPQUALITYSCORE_API_KEY`, `VIRUSTOTAL_API_KEY`, `MAXMIND_LICENSE_KEY`, `MAXMIND_CITY_DB_PATH`, `MAXMIND_ASN_DB_PATH`, `SPAMHAUS_ENABLED`, `TOR_DETECTION_ENABLED`.
+
+## Current implementation validation — 2026-12-06
+
+- Advanced threat timeline, stream metrics, alerts and dashboard summary now execute tenant-scoped SQLAlchemy queries.
+- Database analytics exposes attack, viewbot, followbot, spam, raid, flagged-account and banned-account totals plus explicit unavailable metrics.
+- Added the `moderator` RBAC role and PostgreSQL enum migration `005_add_moderator_role`.
+- Added soft account deactivation with password confirmation and refresh-token revocation.
+- Added pricing, terms and privacy pages.
+- Added official external direct-stream links in channel cards.
+- Backend suite: 279 passed, 1 skipped.
+- Frontend typecheck: passed.
+- Frontend production build: passed with 36 routes.
+- Frontend lint: 0 errors, 2 existing warnings.

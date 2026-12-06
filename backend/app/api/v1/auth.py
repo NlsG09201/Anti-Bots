@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,7 +37,7 @@ from app.core.security import (
     verify_token,
 )
 from app.infrastructure.cache.redis_client import RedisCache
-from app.infrastructure.database.models import RefreshToken, Tenant, User, UserRole
+from app.infrastructure.database.models import AuditLog, RefreshToken, Tenant, User, UserRole
 from app.infrastructure.database.session import get_db
 from app.infrastructure.security.bruteforce import BruteForceProtection
 
@@ -295,6 +296,47 @@ async def refresh_token_endpoint(
         )
 
     return _auth_response(response, access_token, new_refresh)
+
+
+class DeleteAccountRequest(BaseModel):
+    password: str = Field(..., min_length=12, max_length=128)
+    confirmation: str = Field(..., pattern=r"^DELETE MY ACCOUNT$")
+
+
+@router.post("/delete-account")
+async def delete_account(
+    request: Request,
+    response: Response,
+    data: DeleteAccountRequest,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    """Deactivate the current account and revoke refresh sessions after confirmation."""
+    if not verify_password(data.password, current_user.hashed_password):
+        raise AuthenticationError("Invalid password")
+
+    current_user.is_active = False
+    await db.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == current_user.id)
+        .values(is_revoked=True)
+    )
+    db.add(AuditLog(
+        tenant_id=current_user.tenant_id,
+        user_id=current_user.id,
+        action="delete_account",
+        resource_type="user",
+        resource_id=str(current_user.id),
+        ip_address=getattr(request.state, "client_ip", None),
+        details={"deletion_type": "soft_deactivate"},
+    ))
+    await db.commit()
+    clear_auth_cookies(response)
+    return {
+        "status": "account_deactivated",
+        "deletion_type": "soft_deactivate",
+        "message": "The account is inactive and its refresh sessions are revoked.",
+    }
 
 
 @router.post("/logout")

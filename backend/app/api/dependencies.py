@@ -19,6 +19,7 @@ ROLE_HIERARCHY = {
     UserRole.SUPER_ADMIN: 5,
     UserRole.ADMIN: 4,
     UserRole.ANALYST: 3,
+    UserRole.MODERATOR: 2,
     UserRole.STREAMER: 2,
     UserRole.VIEWER: 1,
 }
@@ -120,6 +121,7 @@ StreamModeratorUser = Annotated[
     Depends(
         require_roles(
             UserRole.STREAMER,
+            UserRole.MODERATOR,
             UserRole.ANALYST,
             UserRole.ADMIN,
             UserRole.SUPER_ADMIN,

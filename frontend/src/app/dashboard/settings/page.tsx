@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Image from "next/image";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Shield, Tv, CheckCircle, AlertCircle, Radio, ExternalLink } from "lucide-react";
 import { PlatformBadge } from "@/components/PlatformBadge";
@@ -11,6 +11,7 @@ import { useApiToken, useAuthStore } from "@/stores/authStore";
 
 function SettingsContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const accessToken = useApiToken();
   const user = useAuthStore((s) => s.user);
   const token = accessToken!;
@@ -22,6 +23,7 @@ function SettingsContent() {
     provisioning_uri: string;
   } | null>(null);
   const [message, setMessage] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
 
   const isAdmin =
     user?.role === "admin" || user?.role === "super_admin" || user?.role === "analyst";
@@ -133,6 +135,17 @@ function SettingsContent() {
       setMfaCode("");
       queryClient.invalidateQueries({ queryKey: ["mfa-status"] });
     },
+  });
+
+  const deleteAccount = useMutation({
+    mutationFn: () => api.auth.deleteAccount(token, deletePassword),
+    onSuccess: (result) => {
+      setDeletePassword("");
+      setMessage(result.message);
+      useAuthStore.getState().logout();
+      router.replace("/login");
+    },
+    onError: (error: Error) => setMessage(error.message),
   });
 
   const connectTwitch = useMutation({
@@ -620,6 +633,36 @@ function SettingsContent() {
           )}
         </section>
       )}
+
+      <section className="cyber-card border-cyber-danger/40">
+          <h2 className="text-base font-semibold text-cyber-danger">Eliminar cuenta</h2>
+          <p className="mt-2 text-sm leading-6 text-cyber-muted">
+            Esta acción desactiva tu cuenta y revoca sus sesiones. Requiere tu contraseña.
+          </p>
+          <label className="mt-4 block text-xs font-medium text-cyber-muted" htmlFor="delete-account-password">
+            Contraseña actual
+          </label>
+          <input
+            id="delete-account-password"
+            name="delete_account_password"
+            type="password"
+            value={deletePassword}
+            onChange={(event) => setDeletePassword(event.target.value)}
+            className="mt-2 w-full px-4 py-3 bg-cyber-bg border border-cyber-border rounded-md text-white"
+          />
+          <button
+            type="button"
+            className="cyber-btn-danger mt-4 w-full"
+            disabled={deletePassword.length < 12 || deleteAccount.isPending}
+            onClick={() => {
+              if (window.confirm("¿Confirmas que deseas desactivar y cerrar esta cuenta?")) {
+                deleteAccount.mutate();
+              }
+            }}
+          >
+            Desactivar cuenta
+          </button>
+      </section>
     </div>
   );
 }

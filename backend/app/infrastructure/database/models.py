@@ -29,6 +29,7 @@ class UserRole(str, enum.Enum):
     SUPER_ADMIN = "super_admin"
     ADMIN = "admin"
     ANALYST = "analyst"
+    MODERATOR = "moderator"
     STREAMER = "streamer"
     VIEWER = "viewer"
 
