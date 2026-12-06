@@ -229,6 +229,7 @@ async def test_watch_channel_uses_service_and_persists_monitor_settings(
     db_session,
 ):
     tenant, user, _ = await _seed_stream(db_session, "watcher")
+    tenant.settings = {"saas": {"plan": "professional"}}
     token = create_access_token(str(user.id), str(tenant.id), user.role.value)
 
     async def keep_stream_offline(_db, stream):
