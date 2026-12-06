@@ -1269,6 +1269,24 @@ export const api = {
       );
     },
   },
+  webhooks: {
+    deliveries: (token: ApiAuthToken, limit = 10) =>
+      request<{
+        total: number;
+        items: {
+          id: string;
+          platform: string;
+          delivery_id: string;
+          event_type: string;
+          status: string;
+          attempts: number;
+          received_at: string | null;
+          processed_at: string | null;
+          next_retry_at: string | null;
+          last_error_code: string | null;
+        }[];
+      }>(`/api/v1/webhooks/deliveries?limit=${encodeURIComponent(String(limit))}`, {}, token),
+  },
   twitch: {
     chatBotSettings: (token: ApiAuthToken, streamId: string) =>
       request<TwitchChatBotSettings>(`/api/v1/twitch/chat-bot/${streamId}`, {}, token),
