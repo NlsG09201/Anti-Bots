@@ -17,7 +17,7 @@ from app.core.logging import get_logger
 from app.api.oauth_errors import oauth_exchange_public_message
 from app.core.security import encrypt_value
 from app.infrastructure.cache.redis_client import RedisCache
-from app.infrastructure.database.models import Platform, Stream, UserRole
+from app.infrastructure.database.models import Platform, PlatformConnection, Stream, UserRole
 from app.infrastructure.database.session import get_db
 from app.infrastructure.repositories.stream_repository import StreamRepository
 from app.integrations.twitch.oauth import (
@@ -471,6 +471,15 @@ async def twitch_status(
         )
     )
     streams = result.scalars().all()
+    connection_rows = (
+        await db.scalars(
+            select(PlatformConnection).where(
+                PlatformConnection.tenant_id == current_user.tenant_id,
+                PlatformConnection.platform == Platform.TWITCH,
+            )
+        )
+    ).all()
+    connections_by_account = {row.external_account_id: row for row in connection_rows}
     return {
         "connected": any(s.oauth_token_encrypted for s in streams),
         "configured": twitch_credentials_valid(),
@@ -483,6 +492,35 @@ async def twitch_status(
                 "external_id": s.external_id,
                 "is_live": s.is_live,
                 "has_oauth": bool(s.oauth_token_encrypted),
+                "connection_status": (
+                    connections_by_account[s.external_id].status
+                    if s.external_id in connections_by_account
+                    else (
+                        ConnectionStatus.CONNECTED.value
+                        if s.oauth_token_encrypted
+                        else ConnectionStatus.NOT_CONFIGURED.value
+                    )
+                ),
+                "connection_last_checked_at": (
+                    connections_by_account[s.external_id].last_checked_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].last_checked_at
+                    else None
+                ),
+                "connection_error_code": (
+                    connections_by_account[s.external_id].last_error_code
+                    if s.external_id in connections_by_account else None
+                ),
+                "granted_scopes": (
+                    connections_by_account[s.external_id].granted_scopes
+                    if s.external_id in connections_by_account else []
+                ),
+                "token_expires_at": (
+                    connections_by_account[s.external_id].token_expires_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].token_expires_at
+                    else None
+                ),
                 "can_disconnect": s.owner_id == current_user.id or current_user.role in (
                     UserRole.ADMIN,
                     UserRole.SUPER_ADMIN,
