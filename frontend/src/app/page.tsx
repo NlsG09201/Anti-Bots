@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   Activity, ArrowUpRight, Bell, Bot, Check, ChevronRight, CircleDot,
   Command, Fingerprint, Globe2, LockKeyhole, Radar, ShieldCheck,
-  Signal, Sparkles, Users, Waves, Zap,
+  Users, Waves, Zap,
 } from "lucide-react";
 
 const platforms = [
