@@ -526,9 +526,19 @@ async def root():
 
 # CORS rodea la aplicación completa para que también se aplique a respuestas
 # de error generadas por el middleware de excepciones de Starlette.
+# Exact Vercel origins used by the production app and its stable project aliases.
+# Keep these in addition to APP_CORS_ORIGINS so deployments remain functional
+# even when the Render environment list has not yet been updated.
+VERCEL_CORS_ORIGINS = [
+    "https://anti-bots-ivory.vercel.app",
+    "https://anti-bots.vercel.app",
+    "https://anti-bots-nelsonherazo09-6986.vercel.app",
+    "https://anti-bots-git-main-nelsonherazo09-6986.vercel.app",
+]
+
 app = CORSMiddleware(
     app=app,
-    allow_origins=settings.cors_origins_list,
+    allow_origins=list(dict.fromkeys([*settings.cors_origins_list, *VERCEL_CORS_ORIGINS])),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Stream-Key"],
