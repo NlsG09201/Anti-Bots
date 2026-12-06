@@ -188,6 +188,16 @@ async def list_cases(
     return {"count": len(cases), "cases": cases}
 
 
+@router.get("/directory/assignees")
+async def list_case_assignees(current_user: AnalystUser, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(
+        User.tenant_id == current_user.tenant_id, User.is_active.is_(True),
+    ).order_by(User.username.asc()).limit(200))
+    return {"users": [{
+        "id": str(user.id), "username": user.username,
+        "email": user.email, "role": user.role.value,
+    } for user in result.scalars().all()]}
+
 @router.get("/{case_id}")
 async def get_case(case_id: UUID, current_user: AnalystUser, db: AsyncSession = Depends(get_db)):
     case, stream = await _get_case(db, current_user.tenant_id, case_id)
