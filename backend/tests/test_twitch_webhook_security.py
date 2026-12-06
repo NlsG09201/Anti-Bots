@@ -86,6 +86,7 @@ async def test_twitch_webhook_suppresses_completed_duplicate(client: AsyncClient
         patch(
             "app.api.v1.webhooks._process_twitch_notification",
             new_callable=AsyncMock,
+            return_value=None,
         ) as process,
     ):
         first = await client.post("/api/v1/webhooks/twitch", content=b"{}", headers=headers)
