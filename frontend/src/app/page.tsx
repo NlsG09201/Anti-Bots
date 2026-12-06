@@ -1,174 +1,146 @@
 import Link from "next/link";
 import {
-  Activity, ArrowDownRight, ArrowRight, Eye, Fingerprint, RadioTower, ShieldCheck,
+  Activity, ArrowUpRight, Bell, Bot, Check, ChevronRight, CircleDot,
+  Command, Fingerprint, Globe2, LockKeyhole, Radar, ShieldCheck,
+  Signal, Sparkles, Users, Waves, Zap,
 } from "lucide-react";
 
-const platforms = ["Twitch", "Kick", "YouTube Live"];
+const platforms = [
+  { name: "Twitch", short: "TW", color: "text-violet-300", bg: "bg-violet-400/10" },
+  { name: "Kick", short: "K", color: "text-emerald-300", bg: "bg-emerald-400/10" },
+  { name: "YouTube Live", short: "YT", color: "text-rose-300", bg: "bg-rose-400/10" },
+];
 
-const capabilities = [
-  {
-    icon: Activity,
-    title: "Monitor live activity",
-    description: "Follow channel health, viewer signals, and moderation events from one workspace.",
-  },
-  {
-    icon: Fingerprint,
-    title: "Investigate suspicious patterns",
-    description: "Review threat signals, suspicious viewers, and incident history with context.",
-  },
-  {
-    icon: Eye,
-    title: "Keep moderation understandable",
-    description: "See alerts and detection evidence before choosing how your channel responds.",
-  },
+const modules = [
+  { icon: Radar, number: "01", title: "Detección inteligente", text: "Identifica patrones anómalos, spam coordinado y actividad automatizada con señales explicables." },
+  { icon: Fingerprint, number: "02", title: "Identidad y comportamiento", text: "Relaciona señales de cuentas, sesiones y actividad para priorizar revisiones." },
+  { icon: Bell, number: "03", title: "Respuesta y alertas", text: "Centraliza eventos, evidencias e incidentes para que tu equipo decida cómo actuar." },
+];
+
+const activity = [
+  { label: "Actividad de audiencia", value: "En observación", tone: "text-sky-300", width: "76%" },
+  { label: "Señales sospechosas", value: "Revisión manual", tone: "text-amber-300", width: "42%" },
+  { label: "Estado de integraciones", value: "Configurable", tone: "text-emerald-300", width: "88%" },
 ];
 
 export default function Home() {
   return (
-    <main className="min-h-screen overflow-hidden bg-cyber-bg text-cyber-text">
-      <a href="#main-content" className="sr-only z-50 rounded-md bg-cyber-surface px-4 py-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
-        Skip to content
-      </a>
+    <main className="min-h-screen overflow-hidden bg-[#070b14] text-slate-100 selection:bg-cyan-300/25">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 opacity-50" style={{ backgroundImage: "linear-gradient(rgba(104,145,190,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(104,145,190,.055) 1px, transparent 1px)", backgroundSize: "54px 54px", maskImage: "linear-gradient(to bottom, black, transparent 85%)" }} />
+      <div aria-hidden="true" className="pointer-events-none absolute left-1/2 top-[-22rem] h-[42rem] w-[70rem] -translate-x-1/2 rounded-full bg-cyan-500/[0.12] blur-[130px]" />
 
-      <header className="relative z-10 border-b border-cyber-border/70">
-        <nav aria-label="Main navigation" className="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between px-5 sm:px-8">
-          <Link href="/" className="flex items-center gap-3 rounded-md focus-visible:outline-none">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-cyber-accent/10 text-cyber-accent ring-1 ring-inset ring-cyber-accent/20">
-              <ShieldCheck size={19} />
+      <header className="relative z-10 border-b border-white/[0.08] bg-[#080d18]/80 backdrop-blur-xl">
+        <nav aria-label="Navegación principal" className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
+          <Link href="/" className="group flex items-center gap-3">
+            <span className="relative grid h-10 w-10 place-items-center rounded-xl border border-cyan-300/25 bg-cyan-300/[0.08] text-cyan-200 shadow-[0_0_28px_rgba(34,211,238,.12)]">
+              <ShieldCheck size={21} />
+              <span className="absolute -bottom-1 -right-1 h-2.5 w-2.5 rounded-full border-2 border-[#080d18] bg-emerald-400" />
             </span>
-            <span className="text-sm font-semibold tracking-tight sm:text-base">Anti-Bots <span className="text-cyber-accent">AI</span></span>
+            <span className="leading-tight">
+              <span className="block text-[15px] font-bold tracking-[.08em] text-white">STREAM<span className="text-cyan-300">SHIELD</span></span>
+              <span className="mt-1 block text-[9px] font-semibold uppercase tracking-[.23em] text-slate-500">Live security platform</span>
+            </span>
           </Link>
-          <div className="hidden items-center gap-8 text-sm text-cyber-muted md:flex">
-            <a href="#protection" className="transition-colors hover:text-cyber-text">Protection</a>
-            <a href="#platforms" className="transition-colors hover:text-cyber-text">Platforms</a>
-            <a href="#workflow" className="transition-colors hover:text-cyber-text">How it works</a>
+          <div className="hidden items-center gap-8 text-[13px] font-medium text-slate-400 lg:flex">
+            <a href="#plataformas" className="transition hover:text-white">Plataformas</a>
+            <a href="#capacidades" className="transition hover:text-white">Capacidades</a>
+            <a href="#como-funciona" className="transition hover:text-white">Cómo funciona</a>
           </div>
-          <Link href="/login" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-cyber-border bg-cyber-surface px-4 text-sm font-semibold transition-colors hover:border-cyber-accent/50 hover:text-cyber-accent">
-            Sign in <ArrowRight size={15} />
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/login" className="hidden min-h-10 items-center px-3 text-[13px] font-semibold text-slate-300 transition hover:text-white sm:inline-flex">Iniciar sesión</Link>
+            <Link href="/login" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-cyan-200/25 bg-cyan-300 px-4 text-[13px] font-bold text-slate-950 shadow-[0_6px_24px_rgba(34,211,238,.14)] transition hover:bg-cyan-200">
+              Entrar al panel <ArrowUpRight size={15} />
+            </Link>
+          </div>
         </nav>
       </header>
 
-      <section id="main-content" className="relative isolate">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[34rem] bg-[radial-gradient(ellipse_70%_60%_at_50%_0%,rgb(var(--cyber-accent-rgb)_/_0.12),transparent)]" />
-        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-20 sm:px-8 sm:pb-28 sm:pt-28 lg:grid-cols-[1.05fr_0.95fr] lg:gap-20">
-          <div>
-            <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-cyber-border bg-cyber-surface/80 px-3 py-1.5 text-xs font-medium text-cyber-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-cyber-accent" />
-              Security visibility for live communities
-            </div>
-            <h1 className="max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
-              Protect your live community with <span className="text-cyber-accent">clearer signals.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-7 text-cyber-muted sm:text-lg">
-              Bring channel activity, suspicious viewer signals, and moderation alerts into one security workspace built for streamers and their teams.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/login" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-cyber-accent px-5 text-sm font-semibold text-cyber-on-accent transition-colors hover:bg-cyber-accent/90">
-                Open your workspace <ArrowRight size={16} />
-              </Link>
-              <a href="#protection" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-cyber-border bg-cyber-surface/70 px-5 text-sm font-semibold transition-colors hover:border-cyber-muted/60">
-                Explore protection <ArrowDownRight size={16} />
-              </a>
-            </div>
-            <p className="mt-4 text-xs leading-5 text-cyber-muted">Monitoring availability varies by platform connection and enabled integrations.</p>
+      <section className="relative z-10 mx-auto grid max-w-7xl items-center gap-14 px-5 pb-24 pt-20 sm:px-8 sm:pt-28 lg:grid-cols-[1.03fr_.97fr] lg:gap-16 lg:pb-32">
+        <div>
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[0.06] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[.17em] text-cyan-200">
+            <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan-300 opacity-50" /><span className="relative inline-flex h-2 w-2 rounded-full bg-cyan-300" /></span>
+            Seguridad para comunidades en directo
           </div>
-
-          <div className="relative mx-auto w-full max-w-xl">
-            <div aria-hidden="true" className="absolute -inset-8 -z-10 rounded-full bg-cyber-info/10 blur-3xl" />
-            <div className="rounded-2xl border border-cyber-border bg-cyber-surface/90 p-5 shadow-2xl shadow-black/20 sm:p-7">
-              <div className="flex items-center justify-between border-b border-cyber-border px-1 pb-4">
-                <div>
-                  <p className="text-xs font-semibold text-cyber-text">Security workspace</p>
-                  <p className="mt-1 text-[11px] text-cyber-muted">Your channels, signals, and response tools</p>
-                </div>
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-cyber-accent/10 text-cyber-accent">
-                  <RadioTower size={18} />
-                </span>
-              </div>
-              <div className="relative grid gap-3 py-6 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-3 rounded-xl border border-cyber-border bg-cyber-bg/70 p-3.5">
-                    <Activity size={17} className="text-cyber-accent" />
-                    <span><span className="block text-xs font-semibold">Monitor</span><span className="mt-0.5 block text-[10px] text-cyber-muted">Channel activity and health</span></span>
-                  </div>
-                  <div className="flex items-center gap-3 rounded-xl border border-cyber-border bg-cyber-bg/70 p-3.5">
-                    <Fingerprint size={17} className="text-cyber-info" />
-                    <span><span className="block text-xs font-semibold">Investigate</span><span className="mt-0.5 block text-[10px] text-cyber-muted">Threat signals and incidents</span></span>
-                  </div>
-                </div>
-                <div aria-hidden="true" className="hidden h-px w-8 bg-cyber-border sm:block" />
-                <div className="flex items-center gap-3 rounded-xl border border-cyber-accent/25 bg-cyber-accent/5 p-4 sm:min-h-28 sm:flex-col sm:items-start sm:justify-center">
-                  <ShieldCheck size={20} className="shrink-0 text-cyber-accent" />
-                  <span><span className="block text-xs font-semibold">Review</span><span className="mt-1 block text-[10px] leading-4 text-cyber-muted">See moderation alerts and choose the next action.</span></span>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-cyber-border pt-4">
-                <span className="text-[11px] text-cyber-muted">Reviewable signals. Your account data.</span>
-                <Link href="/login" className="text-xs font-semibold text-cyber-accent hover:underline">View workspace <ArrowRight size={13} className="ml-1 inline" /></Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="platforms" className="border-y border-cyber-border/70 bg-cyber-surface/40">
-        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-7 sm:px-8 md:flex-row md:items-center md:justify-between">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-cyber-muted">Platform integrations in this build</p>
-          <ul className="flex flex-wrap gap-2" aria-label="Supported streaming platforms">
-            {platforms.map((platform) => <li key={platform} className="rounded-full border border-cyber-border bg-cyber-bg px-3 py-1.5 text-xs font-medium text-cyber-text">{platform}</li>)}
-          </ul>
-          <p className="max-w-xl text-xs leading-5 text-cyber-muted">Coverage depends on platform permissions. TikTok LIVE monitoring is not available in this build.</p>
-        </div>
-      </section>
-
-      <section id="protection" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24">
-        <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-cyber-accent">Protection, with context</p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Know what needs attention.</h2>
-          <p className="mt-4 text-sm leading-6 text-cyber-muted sm:text-base">Bring monitoring, investigation, and moderation review together without hiding the evidence behind a score.</p>
-        </div>
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
-          {capabilities.map(({ icon: Icon, title, description }, index) => (
-            <article key={title} className="rounded-xl border border-cyber-border bg-cyber-surface p-6 transition-colors hover:border-cyber-accent/35">
-              <span className="grid h-10 w-10 place-items-center rounded-lg bg-cyber-surface-elevated text-cyber-accent"><Icon size={19} /></span>
-              <p className="mt-5 text-xs font-medium text-cyber-muted">0{index + 1}</p>
-              <h3 className="mt-1 text-base font-semibold text-cyber-text">{title}</h3>
-              <p className="mt-2 text-sm leading-6 text-cyber-muted">{description}</p>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section id="workflow" className="border-y border-cyber-border/70 bg-cyber-surface/40">
-        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.15em] text-cyber-accent">A clear starting point</p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight">From connection to review.</h2>
-            <p className="mt-4 text-sm leading-6 text-cyber-muted">Start with a channel, choose the protection settings your team needs, and monitor the resulting activity.</p>
-            <Link href="/login" className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg border border-cyber-border bg-cyber-surface px-4 text-sm font-semibold hover:border-cyber-accent/50 hover:text-cyber-accent">
-              Get started <ArrowRight size={15} />
+          <h1 className="max-w-3xl text-[clamp(2.8rem,6vw,5.3rem)] font-semibold leading-[.99] tracking-[-.055em] text-white">
+            Tu comunidad en vivo. <span className="bg-gradient-to-r from-cyan-200 via-sky-300 to-blue-400 bg-clip-text text-transparent">Bajo control.</span>
+          </h1>
+          <p className="mt-7 max-w-xl text-[15px] leading-7 text-slate-400 sm:text-[17px]">
+            Una central de seguridad para detectar comportamientos sospechosos, investigar amenazas y gestionar la moderación de tus canales desde un solo lugar.
+          </p>
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
+            <Link href="/login" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-cyan-300 px-6 text-sm font-bold text-slate-950 shadow-[0_8px_35px_rgba(34,211,238,.15)] transition hover:-translate-y-0.5 hover:bg-cyan-200">
+              Acceder a mi espacio <ChevronRight size={17} />
             </Link>
+            <a href="#capacidades" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.035] px-6 text-sm font-semibold text-slate-200 transition hover:border-cyan-200/30 hover:bg-white/[0.07]">
+              Explorar la plataforma <Activity size={16} />
+            </a>
           </div>
-          <ol className="grid gap-3 sm:grid-cols-3">
-            {[
-              ["Connect", "Link a channel using the platform flow available to your account."],
-              ["Configure", "Review monitoring and moderation options for that channel."],
-              ["Monitor", "Use alerts and activity views to investigate what needs attention."],
-            ].map(([title, description], index) => (
-              <li key={title} className="rounded-xl border border-cyber-border bg-cyber-surface p-5">
-                <span className="text-xs font-semibold text-cyber-accent">STEP 0{index + 1}</span>
-                <h3 className="mt-4 text-sm font-semibold">{title}</h3>
-                <p className="mt-2 text-xs leading-5 text-cyber-muted">{description}</p>
-              </li>
-            ))}
-          </ol>
+          <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-3 text-[11px] font-medium text-slate-500">
+            <span className="inline-flex items-center gap-2"><LockKeyhole size={13} className="text-cyan-300" /> Control de acceso</span>
+            <span className="inline-flex items-center gap-2"><Fingerprint size={13} className="text-cyan-300" /> Señales auditables</span>
+            <span className="inline-flex items-center gap-2"><Zap size={13} className="text-cyan-300" /> Respuesta centralizada</span>
+          </div>
+        </div>
+
+        <div className="relative mx-auto w-full max-w-[570px]">
+          <div aria-hidden="true" className="absolute -inset-8 rounded-[2rem] bg-cyan-400/[0.08] blur-3xl" />
+          <div className="relative overflow-hidden rounded-2xl border border-slate-700/70 bg-[#0b1220]/95 shadow-[0_30px_100px_rgba(0,0,0,.55)]">
+            <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
+              <div className="flex items-center gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-lg bg-cyan-300/10 text-cyan-200"><Command size={17} /></span>
+                <div><p className="text-xs font-bold text-white">Centro de operaciones</p><p className="mt-1 text-[10px] text-slate-500">Vista ilustrativa del espacio de trabajo</p></div>
+              </div>
+              <span className="rounded-md border border-slate-700 px-2 py-1 text-[9px] font-semibold uppercase tracking-wider text-slate-400">SOC / LIVE</span>
+            </div>
+            <div className="grid grid-cols-3 gap-2.5 p-4 sm:p-5">
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Canales</p><p className="mt-2 text-2xl font-semibold text-white">03</p><p className="mt-1 text-[9px] text-slate-500">Ejemplo visual</p></div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Señales</p><p className="mt-2 text-2xl font-semibold text-cyan-200">12</p><p className="mt-1 text-[9px] text-slate-500">Datos de muestra</p></div>
+              <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3"><p className="text-[9px] font-semibold uppercase tracking-wider text-slate-500">Incidentes</p><p className="mt-2 text-2xl font-semibold text-amber-200">04</p><p className="mt-1 text-[9px] text-slate-500">Datos de muestra</p></div>
+            </div>
+            <div className="mx-4 rounded-xl border border-white/[0.07] bg-[#080e19] p-4 sm:mx-5">
+              <div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-bold text-white">Estado de protección</p><p className="mt-1 text-[10px] text-slate-500">Indicadores ilustrativos · no son datos en vivo</p></div><Waves size={17} className="text-cyan-300" /></div>
+              <div className="space-y-4">
+                {activity.map((item) => <div key={item.label}><div className="mb-2 flex items-center justify-between gap-3 text-[10px]"><span className="text-slate-400">{item.label}</span><span className={`font-semibold ${item.tone}`}>{item.value}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-blue-400" style={{ width: item.width }} /></div></div>)}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 p-4 sm:p-5">
+              <div className="rounded-xl border border-cyan-300/15 bg-cyan-300/[0.045] p-3.5"><div className="flex items-center gap-2 text-cyan-200"><Radar size={15} /><span className="text-[10px] font-bold">Threat intelligence</span></div><p className="mt-2 text-[10px] leading-5 text-slate-500">Contexto para investigar señales y eventos.</p></div>
+              <div className="rounded-xl border border-blue-300/15 bg-blue-300/[0.045] p-3.5"><div className="flex items-center gap-2 text-blue-200"><Bot size={15} /><span className="text-[10px] font-bold">Bot detection</span></div><p className="mt-2 text-[10px] leading-5 text-slate-500">Revisión de patrones y comportamiento.</p></div>
+            </div>
+            <div className="flex items-center justify-between border-t border-white/[0.07] px-5 py-3.5"><span className="text-[9px] text-slate-600">Los datos reales aparecen al conectar tus servicios.</span><span className="inline-flex items-center gap-1.5 text-[9px] font-semibold text-cyan-200"><CircleDot size={9} /> Vista de producto</span></div>
+          </div>
+          <div className="absolute -bottom-5 -left-5 hidden items-center gap-2 rounded-xl border border-slate-700 bg-[#101a2a] px-4 py-3 shadow-xl sm:flex"><span className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-400/10 text-emerald-300"><ShieldCheck size={16} /></span><span><span className="block text-[10px] font-bold text-white">Visibilidad centralizada</span><span className="mt-1 block text-[9px] text-slate-500">Un solo espacio de trabajo</span></span></div>
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-7xl flex-col gap-3 px-5 py-8 text-xs text-cyber-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
-        <p>Anti-Bots AI · Security visibility for live communities</p>
-        <Link href="/login" className="font-medium hover:text-cyber-accent">Sign in to your workspace</Link>
+      <section id="plataformas" className="relative z-10 border-y border-white/[0.07] bg-white/[0.018]">
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-7 sm:px-8 md:flex-row md:items-center md:justify-between">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-slate-500">Diseñado para streaming</p><p className="mt-1 text-sm font-semibold text-slate-200">Conecta tus canales compatibles</p></div>
+          <div className="flex flex-wrap gap-3">{platforms.map((platform) => <div key={platform.name} className="flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-[#0b1220] px-4 py-2.5"><span className={`grid h-7 w-7 place-items-center rounded-md text-[10px] font-black ${platform.bg} ${platform.color}`}>{platform.short}</span><span className="text-xs font-semibold text-slate-300">{platform.name}</span></div>)}</div>
+          <p className="max-w-xs text-[10px] leading-5 text-slate-500">La disponibilidad depende de los permisos y de la configuración de cada integración.</p>
+        </div>
+      </section>
+
+      <section id="capacidades" className="relative z-10 mx-auto max-w-7xl px-5 py-24 sm:px-8 sm:py-28">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div className="max-w-2xl"><p className="text-[10px] font-bold uppercase tracking-[.22em] text-cyan-300">Una plataforma. Varias capas de defensa.</p><h2 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">Seguridad que te ayuda a <span className="text-slate-500">entender y actuar.</span></h2></div>
+          <p className="max-w-md text-sm leading-6 text-slate-400">De la primera señal a la gestión del incidente: herramientas para que moderadores y equipos de seguridad trabajen con contexto.</p>
+        </div>
+        <div className="mt-12 grid gap-4 md:grid-cols-3">
+          {modules.map(({ icon: Icon, number, title, text }) => <article key={number} className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.045] to-white/[0.015] p-7 transition duration-300 hover:-translate-y-1 hover:border-cyan-200/25"><div className="flex items-center justify-between"><span className="grid h-11 w-11 place-items-center rounded-xl border border-cyan-300/15 bg-cyan-300/[0.06] text-cyan-200"><Icon size={20} /></span><span className="font-mono text-xs text-slate-600">{number} / 03</span></div><h3 className="mt-7 text-lg font-semibold text-white">{title}</h3><p className="mt-3 text-sm leading-6 text-slate-400">{text}</p><div className="mt-7 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-200 opacity-75 transition group-hover:opacity-100">Explorar herramientas <ArrowUpRight size={13} /></div></article>)}
+        </div>
+      </section>
+
+      <section id="como-funciona" className="relative z-10 border-y border-white/[0.07] bg-[#0a111e]">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[.8fr_1.2fr] lg:items-center">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300">Empieza en minutos</p><h2 className="mt-4 text-3xl font-semibold tracking-tight text-white sm:text-4xl">De conectar un canal a tener contexto.</h2><p className="mt-4 text-sm leading-6 text-slate-400">Configura tu espacio, conecta las plataformas disponibles y revisa la actividad desde un panel unificado.</p><Link href="/login" className="mt-7 inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-5 text-xs font-bold text-slate-950 transition hover:bg-cyan-100">Entrar a la plataforma <ArrowUpRight size={15} /></Link></div>
+          <ol className="grid gap-3 sm:grid-cols-3">{[{n:"01",t:"Conecta",d:"Autoriza los canales y servicios que quieras proteger."},{n:"02",t:"Configura",d:"Ajusta las opciones, permisos y reglas de supervisión."},{n:"03",t:"Supervisa",d:"Analiza alertas, investiga señales y gestiona incidentes."}].map((step) => <li key={step.n} className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-5"><span className="font-mono text-xs text-cyan-300">{step.n}</span><h3 className="mt-4 text-sm font-bold text-white">{step.t}</h3><p className="mt-2 text-xs leading-5 text-slate-500">{step.d}</p></li>)}</ol>
+        </div>
+      </section>
+
+      <footer className="relative z-10 mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 text-[10px] text-slate-600 sm:px-8 md:flex-row md:items-center md:justify-between">
+        <span>© {new Date().getFullYear()} StreamShield · Seguridad para comunidades en directo.</span>
+        <div className="flex flex-wrap gap-5"><span className="inline-flex items-center gap-1.5"><Globe2 size={12} /> Multi-plataforma</span><span className="inline-flex items-center gap-1.5"><Users size={12} /> Equipos y moderadores</span><span className="inline-flex items-center gap-1.5"><Check size={12} /> Evidencia y trazabilidad</span></div>
       </footer>
     </main>
   );
