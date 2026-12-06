@@ -8,7 +8,7 @@
   --cyber-bg-rgb: 8 13 23;
   --cyber-surface-rgb: 15 23 36;
   --cyber-surface-elevated-rgb: 23 34 51;
-  --cyber-accent-rgb: 75 214 174;
+  --cyber-accent-rgb: 58 140 255;
   --cyber-danger-rgb: 231 91 109;
   --cyber-info-rgb: 93 165 226;
   --cyber-warning-rgb: 231 176 81;
@@ -16,10 +16,10 @@
   --cyber-border-rgb: 43 58 78;
   --cyber-text-rgb: 234 240 247;
   --cyber-on-accent-rgb: 8 13 23;
-  --cyber-bg: #080d17;
-  --cyber-surface: #0f1724;
-  --cyber-surface-elevated: #172233;
-  --cyber-accent: #4bd6ae;
+  --cyber-bg: #07111f;
+  --cyber-surface: #0d1a2b;
+  --cyber-surface-elevated: #12243b;
+  --cyber-accent: #3a8cff;
   --cyber-danger: #e75b6d;
   --cyber-info: #5da5e2;
   --cyber-warning: #e7b051;
@@ -34,7 +34,7 @@
   --cyber-bg-rgb: 244 247 251;
   --cyber-surface-rgb: 255 255 255;
   --cyber-surface-elevated-rgb: 235 240 246;
-  --cyber-accent-rgb: 13 125 98;
+  --cyber-accent-rgb: 37 99 235;
   --cyber-danger-rgb: 187 58 77;
   --cyber-info-rgb: 33 111 170;
   --cyber-warning-rgb: 166 111 15;
@@ -45,7 +45,7 @@
   --cyber-bg: #f4f7fb;
   --cyber-surface: #ffffff;
   --cyber-surface-elevated: #ebf0f6;
-  --cyber-accent: #0d7d62;
+  --cyber-accent: #2563eb;
   --cyber-danger: #bb3a4d;
   --cyber-info: #216faa;
   --cyber-warning: #a66f0f;

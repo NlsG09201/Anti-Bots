@@ -113,6 +113,12 @@ function SettingsContent() {
     enabled: !!token,
   });
 
+  const { data: dataServices } = useQuery({
+    queryKey: ["data-services-status"],
+    queryFn: () => api.enterprise.dataServicesStatus(token),
+    enabled: !!token,
+  });
+
   const setupMfa = useMutation({
     mutationFn: () => api.mfa.setup(token),
     onSuccess: (data) => setSetupData(data),
@@ -550,6 +556,28 @@ function SettingsContent() {
           sin cargar Weka ni IRC. El API tiene <code>PLATFORM_MONITOR_RUN_IN_API=false</code>.
         </p>
       </section>
+
+      {dataServices && (
+        <section className="cyber-card space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Data infrastructure</h2>
+            <p className="mt-1 text-xs text-cyber-muted">Connection status for transactional, cache and optional AI data services.</p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {Object.entries(dataServices.services).map(([name, service]) => (
+              <article key={name} className="rounded-lg border border-cyber-border bg-cyber-bg/40 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-white capitalize">{name}</p>
+                  <span className={service.status === "connected" ? "text-cyber-accent" : "text-cyber-muted"}>
+                    {service.status}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-cyber-muted">{service.role}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {isAdmin && (
         <section className="cyber-card space-y-4">

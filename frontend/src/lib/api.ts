@@ -241,6 +241,13 @@ async function request<T>(
     throw rateLimitError(retryAfterMs);
   }
 
+  if (response.status === 402) {
+    throw new ApiError(
+      402,
+      "La solicitud fue rechazada por el proveedor de hosting o facturación. Verifica el estado del servicio API y su plan; no se procesó el inicio de sesión.",
+    );
+  }
+
   if (response.status === 502 || response.status === 503 || response.status === 504) {
     apiUnavailableUntil = Math.max(apiUnavailableUntil, Date.now() + SERVICE_UNAVAILABLE_COOLDOWN_MS);
     const error = await response.json().catch(() => null);
@@ -1268,6 +1275,11 @@ export const api = {
         activation_required: boolean;
         limitations: string[];
       }>("/api/v1/enterprise/subscription/status", {}, token),
+    dataServicesStatus: (token: ApiAuthToken) =>
+      request<{
+        tenant_id: string;
+        services: Record<string, { status: string; role: string }>;
+      }>("/api/v1/enterprise/data-services/status", {}, token),
   },
   threatIntel: {
     analyze: (token: ApiAuthToken, ip: string, forceRefresh = false) =>
@@ -2602,6 +2614,7 @@ export interface Stream {
   id: string;
   platform: string;
   external_id?: string;
+  settings?: Record<string, unknown>;
   channel_name: string;
   is_live: boolean;
   viewer_count: number;

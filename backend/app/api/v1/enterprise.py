@@ -14,8 +14,59 @@ from app.services.detection.anomaly_intelligence import AnomalyIntelligenceServi
 from app.services.platforms.registry import get_platform_adapter
 from app.services.platforms.sync_service import PlatformSyncService
 from app.services.security.network_policy import NetworkPolicyEngine
+from sqlalchemy import text
+from app.core.config import get_settings
+from app.infrastructure.cache.redis_client import get_redis
+from app.infrastructure.mongodb.client import get_mongo_db
 
 router = APIRouter(prefix="/enterprise", tags=["Enterprise"])
+
+
+@router.get("/data-services/status")
+async def get_data_services_status(
+    current_user: AdminUser,
+    db: AsyncSession = Depends(get_db),
+):
+    """Report configured free/provider-backed data services without exposing secrets."""
+    postgres_status = "connected"
+    try:
+        await db.execute(text("SELECT 1"))
+    except Exception:
+        postgres_status = "unavailable"
+
+    redis_status = "not_configured"
+    try:
+        redis = await get_redis()
+        await redis.ping()
+        redis_status = "connected"
+    except Exception:
+        redis_status = "unavailable"
+
+    mongo_status = "not_configured"
+    settings = get_settings()
+    if settings.mongodb_uri:
+        try:
+            mongo_status = "connected" if await get_mongo_db() is not None else "unavailable"
+        except Exception:
+            mongo_status = "unavailable"
+
+    return {
+        "tenant_id": str(current_user.tenant_id),
+        "services": {
+            "postgresql": {
+                "status": postgres_status,
+                "role": "primary transactional database",
+            },
+            "redis": {
+                "status": redis_status,
+                "role": "cache, queue and realtime pub/sub",
+            },
+            "mongodb": {
+                "status": mongo_status,
+                "role": "optional AI feature archive and supplemental analytics",
+            },
+        },
+    }
 
 
 @router.get("/platforms")
