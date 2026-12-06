@@ -193,8 +193,8 @@ async def test_signed_unsupported_kick_delivery_is_recorded_as_ignored(
 
 @pytest.mark.asyncio
 async def test_webhook_delivery_history_is_tenant_scoped(client: AsyncClient, db_session):
-    tenant_a = Tenant(name="Webhook tenant A", slug=f"webhook-a-{uuid4().hex[:8]}")
-    tenant_b = Tenant(name="Webhook tenant B", slug=f"webhook-b-{uuid4().hex[:8]}")
+    tenant_a = Tenant(id=uuid4(), name="Webhook tenant A", slug=f"webhook-a-{uuid4().hex[:8]}")
+    tenant_b = Tenant(id=uuid4(), name="Webhook tenant B", slug=f"webhook-b-{uuid4().hex[:8]}")
     user = User(
         tenant_id=tenant_a.id,
         email=f"webhook-{uuid4().hex[:8]}@test.local",
