@@ -2,7 +2,7 @@
 
 ## Scope
 
-This phase introduces the persistence contract for integration health and durable webhook receipt tracking. It does not claim that provider OAuth callbacks or webhook handlers have been migrated to the new tables yet.
+This phase introduces the persistence contract for integration health and durable webhook receipt tracking, and wires the Twitch/Kick webhook intake and Twitch/Kick/YouTube OAuth lifecycle to these records. It does not claim that production schema migrations have been applied.
 
 ## Platform connection lifecycle
 
@@ -40,6 +40,7 @@ Delivery states: `received`, `processing`, `processed`, `retrying`, `failed`, `i
 - Twitch EventSub notifications and Kick webhook deliveries now claim this ledger after signature/timestamp verification. Duplicate final or active deliveries are acknowledged without repeating intake; failed deliveries can be retried, and abandoned processing claims are reclaimable after a five-minute lease.
 - Kick receipts are marked processed once the signed event has been persisted and handed to the durable Kick event queue; this is intake/dispatch completion, not proof that a moderation action was executed.
 - Twitch/Kick/YouTube OAuth callbacks now upsert tenant-scoped connection status, scopes, token expiry and non-secret capability metadata; status endpoints expose lifecycle details only to the authenticated tenant, and disconnect endpoints mark the corresponding connection disconnected.
+- `GET /api/v1/webhooks/deliveries` provides tenant-filtered receipt history with status, attempts and timestamps; it never returns payload bodies or payload hashes.
 - TikTok LIVE remains explicitly unavailable without an approved official API capability; this schema does not imply that TikTok is connected or that its moderation actions are active.
 - OAuth errors before provider identity is known do not create a fake account record. A pending-authorization UI transition is still a follow-up.
 - The current application still has legacy startup DDL and an unreconciled Alembic baseline. These new tables are additive ORM metadata, but production schema rollout is blocked until a versioned migration is tested against both a clean database and a restored schema copy.
