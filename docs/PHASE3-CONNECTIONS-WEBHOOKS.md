@@ -39,7 +39,8 @@ Delivery states: `received`, `processing`, `processed`, `retrying`, `failed`, `i
 - Duplicate unique-key conflicts must be treated as already claimed, not as a reason to process the same event twice.
 - Twitch EventSub notifications and Kick webhook deliveries now claim this ledger after signature/timestamp verification. Duplicate final or active deliveries are acknowledged without repeating intake; failed deliveries can be retried, and abandoned processing claims are reclaimable after a five-minute lease.
 - Kick receipts are marked processed once the signed event has been persisted and handed to the durable Kick event queue; this is intake/dispatch completion, not proof that a moderation action was executed.
-- Twitch/Kick OAuth callbacks now upsert tenant-scoped connection status, scopes, token expiry and non-secret capability metadata; disconnect endpoints mark the corresponding connection disconnected.
+- Twitch/Kick/YouTube OAuth callbacks now upsert tenant-scoped connection status, scopes, token expiry and non-secret capability metadata; status endpoints expose lifecycle details only to the authenticated tenant, and disconnect endpoints mark the corresponding connection disconnected.
+- TikTok LIVE remains explicitly unavailable without an approved official API capability; this schema does not imply that TikTok is connected or that its moderation actions are active.
 - OAuth errors before provider identity is known do not create a fake account record. A pending-authorization UI transition is still a follow-up.
 - The current application still has legacy startup DDL and an unreconciled Alembic baseline. These new tables are additive ORM metadata, but production schema rollout is blocked until a versioned migration is tested against both a clean database and a restored schema copy.
 - No production migration, OAuth token change, webhook replay or deployment is performed by this PR.
