@@ -233,7 +233,7 @@ class Settings(BaseSettings):
     event_pipeline_enabled: bool = True
     event_pipeline_sync_fallback: bool = False
     # Keep durable event consumers in the dedicated Render worker, not the API web process.
-    event_consumers_in_api: bool = True
+    event_consumers_in_api: bool = False
     event_queue_enabled: bool = True
     event_queue_worker_in_api: bool = False
     event_queue_max_tries: int = Field(default=5, ge=1, le=20)
