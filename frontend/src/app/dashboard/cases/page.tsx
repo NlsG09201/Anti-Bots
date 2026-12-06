@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, AlertTriangle, CheckCircle2, ChevronRight, ClipboardList,
-  FileText, Fingerprint, Plus, RefreshCw, ShieldCheck,
+  FileText, Fingerprint, Plus, RefreshCw, ShieldCheck, UserRound,
 } from "lucide-react";
 import { api, IncidentCaseRow, IncidentCaseState } from "@/lib/api";
 import { useApiToken } from "@/stores/authStore";
@@ -56,6 +56,8 @@ export default function IncidentCasesPage() {
   const [evidenceRef, setEvidenceRef] = useState("");
   const [evidenceDescription, setEvidenceDescription] = useState("");
   const [reason, setReason] = useState("");
+  const [assigneeId, setAssigneeId] = useState("");
+  const [queueName, setQueueName] = useState("SOC L1");
   const [feedback, setFeedback] = useState("");
 
   const casesQuery = useQuery({
@@ -68,6 +70,11 @@ export default function IncidentCasesPage() {
     queryKey: ["incident-case-streams"],
     queryFn: () => api.streams.list(token!),
     enabled: !!token && showCreate,
+  });
+  const usersQuery = useQuery({
+    queryKey: ["incident-case-users"],
+    queryFn: () => api.users.list(token!),
+    enabled: !!token && !!selectedId,
   });
   const detailQuery = useQuery({
     queryKey: ["incident-case", selectedId],
@@ -106,6 +113,13 @@ export default function IncidentCasesPage() {
   const stateMutation = useMutation({
     mutationFn: (target: IncidentCaseState) => api.cases.changeState(token!, selectedId!, target, reason.trim()),
     onSuccess: () => { setReason(""); setFeedback("Estado actualizado."); refresh(); },
+    onError: (error: Error) => setFeedback(error.message),
+  });
+  const assignmentMutation = useMutation({
+    mutationFn: () => api.cases.assign(token!, selectedId!, {
+      assignee_id: assigneeId || null, queue: queueName.trim() || null,
+    }),
+    onSuccess: () => { setFeedback("Asignación actualizada."); refresh(); },
     onError: (error: Error) => setFeedback(error.message),
   });
   const noteMutation = useMutation({
@@ -255,6 +269,19 @@ export default function IncidentCasesPage() {
                   <div className="rounded-lg bg-cyber-bg p-3"><p className="text-[10px] text-cyber-muted">Confianza</p><p className="mt-1 text-lg font-semibold text-cyber-text">{Math.round(selected.confidence * 100)}%</p></div>
                 </div>
                 <p className="mt-3 text-xs text-cyber-muted">Creado {dateLabel(selected.created_at)}</p>
+                <div className="mt-4 space-y-3 border-t border-cyber-border pt-4">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-cyber-text"><UserRound size={15} /> Responsable y cola</h3>
+                  <label className="block text-xs text-cyber-muted">Analista asignado
+                    <select value={assigneeId || selected.assignee_id || ""} onChange={(event) => setAssigneeId(event.target.value)} className="mt-1.5 w-full rounded-lg border border-cyber-border bg-cyber-bg px-3 py-2 text-sm text-cyber-text">
+                      <option value="">Sin asignar</option>
+                      {(usersQuery.data ?? []).filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.username || user.email} · {user.role}</option>)}
+                    </select>
+                  </label>
+                  <label className="block text-xs text-cyber-muted">Cola de trabajo
+                    <input value={queueName} onChange={(event) => setQueueName(event.target.value)} maxLength={100} className="mt-1.5 w-full rounded-lg border border-cyber-border bg-cyber-bg px-3 py-2 text-sm text-cyber-text" />
+                  </label>
+                  <button disabled={assignmentMutation.isPending || usersQuery.isLoading} onClick={() => assignmentMutation.mutate()} className="rounded-lg border border-cyber-border px-3 py-2 text-xs text-cyber-text disabled:opacity-50">Guardar asignación</button>
+                </div>
                 <div className="mt-4 space-y-2 border-t border-cyber-border pt-4">
                   <label className="block text-xs text-cyber-muted">Motivo / justificación de cambio
                     <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Describe la decisión del analista" className="mt-1.5 w-full rounded-lg border border-cyber-border bg-cyber-bg px-3 py-2 text-sm text-cyber-text" />
