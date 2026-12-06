@@ -25,3 +25,11 @@ infra/main.json
 .cosmosdb-migration/
 
 .fake
+node_modules/
+.next/
+.venv/
+.pytest_cache/
+**/__pycache__/
+*.pyc
+coverage.xml
+.tmp-pip-audit-*/
