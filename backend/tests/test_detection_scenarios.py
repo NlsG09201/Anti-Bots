@@ -187,3 +187,13 @@ def test_invalid_external_match_counts_cannot_change_risk(known, malicious):
     assert result["risk_score"] == 0
     assert result["signals"] == []
     assert result["classification"] == "insufficient_evidence"
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [([100, 110], 0), ([100, 110, 120], 110), ([100, "bad", 120, 130], 120), ([0, -1, None], 0)],
+)
+def test_viewer_baseline_requires_three_valid_samples(values, expected):
+    from app.services.streaming_defense import _viewer_baseline
+
+    assert _viewer_baseline(values) == expected
