@@ -2,17 +2,18 @@
 
 ## Responsabilidades
 
-- **Vercel (`frontend/`)**: aplicación Next.js, interfaz y proxy same-origin de `/api/*`.
-- **Render `anti-bots-api`**: FastAPI HTTP, OAuth callbacks, webhooks, autenticación y endpoints de consulta/acciones.
+- **Vercel (`frontend/`)**: aplicación Next.js y rewrite same-origin de `/api/*` hacia Render.
+- **Vercel (`anti-bots-api`)**: gateway HTTP serverless sin estado (`api/[...path].js`) para clientes que utilicen `anti-bots-api.vercel.app`; reenvía las peticiones a Render y conserva cookies de respuesta. No ejecuta FastAPI ni procesos persistentes.
+- **Render `anti-bots-api`**: runtime FastAPI real para OAuth callbacks, webhooks, autenticación y endpoints de consulta/acciones.
 - **Render `anti-bots-worker`**: procesos persistentes, monitores de plataformas, Viewer Flow, Live Intelligence, Redis Streams, Pub/Sub y cola ARQ.
 - **Neon PostgreSQL**: persistencia compartida. API y worker deben usar exactamente la misma base de datos.
 - **Render Key Value / Redis TCP**: cola, streams y pub/sub compartidos. Ambos procesos deben usar el mismo `REDIS_URL`.
 
 ## Proxy y OAuth
 
-El rewrite de Next.js envía `/api/*` al servicio HTTP `https://anti-bots.onrender.com` por defecto. Se puede sustituir con `API_PROXY_TARGET` o `NEXT_PUBLIC_API_URL` en el build de Vercel. No apuntar ese rewrite al proyecto Vercel antiguo `anti-bots-api`: ese proyecto sólo ejecutaba `compileall`, no era un runtime FastAPI completo.
+El rewrite de Next.js envía `/api/*` al servicio HTTP `https://anti-bots.onrender.com` por defecto. Se puede sustituir con `API_PROXY_TARGET` o `NEXT_PUBLIC_API_URL` en el build de Vercel. El proyecto `anti-bots-api.vercel.app` dispone además de un gateway catch-all que reenvía a `BACKEND_API_URL` (por defecto Render); su función no contiene lógica de negocio ni reemplaza al proceso FastAPI. El `compileall` del build sólo comprueba sintaxis Python y no se considera un despliegue del backend.
 
-Los callbacks de Twitch y Kick deben permanecer en el host público del API de Render y coincidir exactamente con las URLs registradas en cada consola de desarrollador:
+Los callbacks de Twitch y Kick deben permanecer en el host público del API de Render y coincidir exactamente con las URLs registradas en cada consola de desarrollador. Las conexiones WebSocket persistentes también deben ir directamente al host Render; el gateway serverless Vercel responde `426` a solicitudes Upgrade:
 - `https://anti-bots.onrender.com/api/v1/integrations/twitch/callback`
 - `https://anti-bots.onrender.com/api/v1/integrations/kick/callback`
 - `https://anti-bots.onrender.com/api/v1/webhooks/twitch`
