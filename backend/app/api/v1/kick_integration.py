@@ -304,9 +304,10 @@ async def kick_callback(
         granted_scopes=token_data.get("scope") or [],
         token_expires_at=expires_at,
         status=(
-            ConnectionStatus.DEGRADED
-            if meta.get("kick_webhook_subscription_error")
-            else ConnectionStatus.CONNECTED
+            ConnectionStatus.CONNECTED
+            if meta.get("kick_webhook_subscriptions_verified")
+            and not meta.get("kick_webhook_subscription_error")
+            else ConnectionStatus.DEGRADED
         ),
         error_code=meta.get("kick_webhook_subscription_error"),
         metadata={
