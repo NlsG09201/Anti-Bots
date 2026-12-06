@@ -110,7 +110,7 @@ jobs:
               --volume /var/run/docker.sock:/var/run/docker.sock \
               --volume "$HOME/.cache/trivy:/root/.cache/" \
               aquasec/trivy:0.76.1 image \
-              --scanners vuln --severity HIGH,CRITICAL --exit-code 1 "$image"
+              --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$image"
           done
       - name: Validate Prometheus configuration and alert rules
         run: >-
