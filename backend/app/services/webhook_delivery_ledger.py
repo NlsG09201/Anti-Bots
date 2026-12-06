@@ -102,12 +102,18 @@ async def finish_webhook_delivery(
     succeeded: bool,
     ignored: bool = False,
     error_code: str | None = None,
+    tenant_id: UUID | None = None,
+    stream_id: UUID | None = None,
 ) -> None:
     receipt = await db.scalar(
         select(WebhookDelivery).where(WebhookDelivery.id == receipt_id).with_for_update()
     )
     if receipt is None:
         return
+    if tenant_id is not None:
+        receipt.tenant_id = tenant_id
+    if stream_id is not None:
+        receipt.stream_id = stream_id
     if ignored:
         receipt.status = WebhookDeliveryStatus.IGNORED.value
     elif succeeded:
