@@ -1047,7 +1047,7 @@ export const api = {
         `/api/v1/streams/${streamId}/sync/platform`,
         { method: "POST" },
         token,
-        resolveDirectApiBaseUrl(),
+        API_URL,
       ),
     ingestEvent: (token: ApiAuthToken, streamId: string, body: object) =>
       request<{ event_id: string; risk_score: number; attack_created: boolean }>(
@@ -1108,7 +1108,7 @@ export const api = {
         `/api/v1/streams/${streamId}/sync/quick`,
         { method: "POST" },
         token,
-        resolveDirectApiBaseUrl(),
+        API_URL,
       ),
     monitor: (token: ApiAuthToken, streamId: string) =>
       request<{
