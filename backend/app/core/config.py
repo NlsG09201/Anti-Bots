@@ -108,7 +108,7 @@ class Settings(BaseSettings):
     kick_client_id: str = ""
     kick_client_secret: str = ""
     kick_redirect_uri: str = ""
-    kick_webhook_callback_url: str = "https://anti-bots.onrender.com/api/v1/webhooks/kick"
+    kick_webhook_callback_url: str = "https://anti-bots-api.vercel.app/api/v1/webhooks/kick"
     kick_webhook_payload_retention_hours: int = Field(default=24, ge=1, le=24)
 
     youtube_client_id: str = ""
@@ -153,17 +153,11 @@ class Settings(BaseSettings):
     cloudflare_zone_id: str = ""
 
     abuseipdb_api_key: str = ""
-    ipinfo_api_key: str = ""
-    ip2location_db_path: str = ""
     ipqualityscore_api_key: str = ""
     virustotal_api_key: str = ""
     maxmind_license_key: str = ""
-    maxmind_city_db_path: str = ""
-    maxmind_asn_db_path: str = ""
     geoip_database_path: str = "/app/data/GeoLite2-City.mmdb"
     geoip_asn_database_path: str = "/app/data/GeoLite2-ASN.mmdb"
-    spamhaus_enabled: bool = True
-    tor_detection_enabled: bool = True
 
     threat_intel_cache_ttl_seconds: int = 3600
     threat_intel_cache_ttl_high_risk: int = 7200

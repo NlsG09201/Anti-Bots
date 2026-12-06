@@ -44,6 +44,7 @@ _KICK_MAX_BODY_BYTES = 1_048_576
 
 EVENTSUB_TO_INGEST = {
     "channel.follow": "follow",
+    "channel.raid": "raid",
     "channel.chat.message": "chat_message",
     "stream.online": "viewer_join",
     "stream.offline": "viewer_leave",

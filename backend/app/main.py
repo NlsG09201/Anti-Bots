@@ -15,7 +15,6 @@ from app.api.v1 import (
     auth,
     attacks,
     ai_insights,
-    analytics,
     assistant,
     detection,
     ai_intel,
@@ -27,11 +26,11 @@ from app.api.v1 import (
     security,
     streams,
     threat_intel,
-    threat_intelligence_advanced,
     streaming_intelligence,
     live_intelligence,
     powerbi_analytics,
     twitchbots_soc,
+    bot_registry,
     platform_health,
     viewer_flow,
     operations_research,
@@ -93,6 +92,22 @@ async def _run_embedded_arq_worker(settings) -> None:
         await worker.async_run()
     finally:
         await worker.close()
+
+
+async def _sync_twitchinsights_registry_background() -> None:
+    """Persist the public Twitch Insights list after the SQL schema is ready."""
+    from app.api.v1.bot_registry import persist_twitchinsights_registry
+    from app.infrastructure.database.session import AsyncSessionLocal
+
+    try:
+        async with AsyncSessionLocal() as db:
+            count = await persist_twitchinsights_registry(db)
+        logger.info("known_bot_registry_twitch_sync_completed", count=count)
+    except Exception as exc:
+        logger.warning(
+            "known_bot_registry_twitch_sync_failed",
+            error_type=type(exc).__name__,
+        )
 
 
 async def _background_channel_monitor() -> None:
@@ -190,8 +205,6 @@ async def lifespan(app: FastAPI):
                 _retry_database_startup(app), name="database_startup_retry"
             )
 
-        from app.integrations.twitchinsights.bot_database import get_twitch_insights_db
-
         if _cfg.mongodb_uri:
             from app.infrastructure.mongodb.startup import ensure_all_mongo_indexes_safe
 
@@ -212,8 +225,8 @@ async def lifespan(app: FastAPI):
                 logger.warning("twitchbots_info_warm_failed", error=str(exc)[:120])
         if app.state.database_ready and _cfg.twitch_insights_enabled:
             background_tasks.create(
-                get_twitch_insights_db().ensure_loaded(),
-                name="twitch_insights_cache_load",
+                _sync_twitchinsights_registry_background(),
+                name="twitch_insights_registry_sync",
             )
         if (
             _cfg.weka_j48_enabled
@@ -391,17 +404,16 @@ app.include_router(incident_management.router, prefix=API_PREFIX)
 app.include_router(ai_intel.router, prefix=API_PREFIX)
 app.include_router(weka_ml.router, prefix=API_PREFIX)
 app.include_router(threat_intel.router, prefix=API_PREFIX)
-app.include_router(threat_intelligence_advanced.router, prefix=API_PREFIX)
 app.include_router(streaming_intelligence.router, prefix=API_PREFIX)
 app.include_router(live_intelligence.router, prefix=API_PREFIX)
 app.include_router(powerbi_analytics.router, prefix=API_PREFIX)
 app.include_router(twitchbots_soc.router, prefix=API_PREFIX)
+app.include_router(bot_registry.router, prefix=API_PREFIX)
 app.include_router(platform_health.router, prefix=API_PREFIX)
 app.include_router(viewer_flow.router, prefix=API_PREFIX)
 app.include_router(operations_research.router, prefix=API_PREFIX)
 app.include_router(events_pipeline.router, prefix=API_PREFIX)
 app.include_router(ai_insights.router, prefix=API_PREFIX)
-app.include_router(analytics.router, prefix=API_PREFIX)
 app.include_router(assistant.router, prefix=API_PREFIX)
 app.include_router(webhooks.router, prefix=API_PREFIX)
 app.include_router(webhooks.legacy_kick_router, prefix=API_PREFIX)

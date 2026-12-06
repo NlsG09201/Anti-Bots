@@ -7,12 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import AnalystUser
 from app.api.v1.schemas import AssistantChatRequest, AssistantChatResponse
 from app.core.exceptions import NotFoundError
+from app.core.logging import get_logger
 from app.infrastructure.database.models import Attack, Stream, StreamEvent
 from app.infrastructure.database.session import get_db
 from app.services.assistant.service import StreamShieldAssistant
 
 router = APIRouter(prefix="/assistant", tags=["SOC Assistant"])
 assistant_service = StreamShieldAssistant()
+logger = get_logger(__name__)
 
 
 def _safe_attack_context(attack: Attack) -> dict:
@@ -75,6 +77,40 @@ async def chat_with_assistant(
             "is_live": stream.is_live,
             "viewer_count": stream.viewer_count,
         }
+        # Give the read-only SOC copilot live audience-flow evidence so it can
+        # explain viewbot spikes and coordinated patterns, not just old incidents.
+        try:
+            from app.viewer_flow.engine import get_viewer_flow_engine
+
+            flow = await get_viewer_flow_engine().get_stream_snapshot(
+                str(stream.id), str(current_user.tenant_id)
+            )
+            if flow:
+                context["viewer_flow"] = {
+                    "metrics": flow.metrics.model_dump(),
+                    "suspicious_viewers": [
+                        {
+                            "username": item.username,
+                            "platform": item.platform,
+                            "bot_probability": item.bot_probability,
+                            "suspicious_score": item.suspicious_score,
+                            "trust_score": item.trust_score,
+                            "reasons": item.reasons[:5],
+                            "is_silent": item.is_silent,
+                            "cross_platform_hits": item.cross_platform_hits,
+                        }
+                        for item in flow.suspicious_viewers[:8]
+                    ],
+                    "recent_timeline": [
+                        point.model_dump() for point in flow.timeline[-8:]
+                    ],
+                }
+        except Exception as exc:
+            logger.warning(
+                "assistant_viewer_flow_context_failed",
+                stream_id=str(stream.id),
+                error_type=type(exc).__name__,
+            )
         attacks = list(
             (
                 await db.scalars(

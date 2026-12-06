@@ -68,8 +68,6 @@ class KickPlatformAdapter(PlatformAdapter):
         optional best-effort source; verified chat.message.sent webhooks remain
         the supported source and are merged by PlatformSyncService.
         """
-        if stream is None:
-            return []
         channel_slug = str(
             (stream.settings or {}).get("login") or stream.channel_name or ""
         ).strip().lstrip("@")

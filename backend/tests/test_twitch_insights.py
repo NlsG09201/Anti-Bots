@@ -75,11 +75,13 @@ async def test_screen_and_update_sessions_ignores_twitchbots_batch_failures(
         usernames,
         *,
         tbi_verdicts=None,
+        registry_verdicts=None,
         platform="twitch",
     ):
         assert channel_name == "testchannel"
         assert usernames == ["viewer123"]
         assert tbi_verdicts == {}
+        assert registry_verdicts == {}
         assert platform == "twitch"
         return {}
 

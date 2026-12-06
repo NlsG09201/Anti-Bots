@@ -93,6 +93,18 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   }, [accessToken, queryClient]);
 
   useEffect(() => {
+    const isVercelFrontend =
+      typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app");
+
+    if (isVercelFrontend) {
+      // Use HTTP-backed query refreshes rather than a persistent socket on Vercel.
+      const poll = setInterval(() => {
+        void queryClient.invalidateQueries({ queryKey: ["alerts"] });
+        void queryClient.invalidateQueries({ queryKey: ["attacks"] });
+      }, 15000);
+      return () => clearInterval(poll);
+    }
+
     connect();
     const interval = setInterval(() => {
       if (wsRef.current?.readyState === WebSocket.OPEN) {

@@ -47,7 +47,7 @@ function SettingsContent() {
   const twitchDetail = searchParams.get("twitch_msg") || twitchError || "";
   const callbackMessage = twitchError
     ? twitchError === "redirect_mismatch"
-      ? "Twitch: la Redirect URI no coincide. En dev.twitch.tv anade exactamente: https://anti-bots.onrender.com/api/v1/integrations/twitch/callback (" + twitchDetail + ")"
+      ? "Twitch: la Redirect URI no coincide. En dev.twitch.tv anade exactamente: https://anti-bots-api.vercel.app/api/v1/integrations/twitch/callback (" + twitchDetail + ")"
       : twitchError === "credentials_invalid"
         ? "Twitch: credenciales invalidas en Render. Revisa TWITCH_CLIENT_ID y TWITCH_CLIENT_SECRET (" + twitchDetail + ")"
         : "Error Twitch (" + twitchError + "): " + twitchDetail
@@ -59,7 +59,7 @@ function SettingsContent() {
           : youtubeDetail
       : kickError
         ? kickError === "token_exchange_failed" && kickDetail.toLowerCase().includes("invalid_client")
-          ? "Kick rechazo las credenciales OAuth. En Render, verifica que KICK_CLIENT_ID y KICK_CLIENT_SECRET pertenezcan a la misma app de Kick y que KICK_REDIRECT_URI coincida exactamente con la registrada. Actualiza tambien DEPLOY_RENDER_ENV en GitHub Actions si despliegas las variables desde ahi, y redepliega el backend."
+          ? "Kick rechazo las credenciales OAuth. En Vercel → proyecto anti-bots-api → Settings → Environment Variables, verifica KICK_CLIENT_ID y KICK_CLIENT_SECRET de la misma app de Kick. Registra como Redirect URL exacta: https://anti-bots-api.vercel.app/api/v1/integrations/kick/callback. Luego redepliega el backend."
           : kickDetail
         : searchParams.get("youtube") === "connected"
           ? "YouTube conectado. Live chat y metricas via OAuth."
@@ -263,7 +263,7 @@ function SettingsContent() {
           <div className="p-4 rounded-lg bg-cyber-danger/10 border border-cyber-danger/40 space-y-3 text-sm text-red-300">
             <p className="font-semibold text-red-400 flex items-center gap-2">
               <AlertCircle size={16} />
-              Credenciales Twitch inválidas en Render
+              Credenciales Twitch inválidas en Vercel
             </p>
             {twitchSetup.client_id_equals_secret ? (
               <p>
@@ -288,10 +288,10 @@ function SettingsContent() {
                 <code className="text-cyber-accent break-all">{twitchSetup.redirect_uri}</code>
               </li>
               <li>
-                En Render → Environment: <code>TWITCH_CLIENT_ID</code> y <code>TWITCH_CLIENT_SECRET</code>{" "}
+                En Vercel → Settings → Environment Variables: <code>TWITCH_CLIENT_ID</code> y <code>TWITCH_CLIENT_SECRET</code>{" "}
                 (deben ser <strong>diferentes</strong>)
               </li>
-              <li>Manual Deploy en Render y vuelve a conectar</li>
+              <li>Redeploy en Vercel y vuelve a conectar</li>
             </ol>
           </div>
         )}
@@ -376,7 +376,7 @@ function SettingsContent() {
           </a>
           :{" "}
           <code className="text-cyber-info break-all">
-            https://anti-bots.onrender.com/api/v1/integrations/twitch/callback
+            https://anti-bots-api.vercel.app/api/v1/integrations/twitch/callback
           </code>
         </p>
       </section>
@@ -393,7 +393,7 @@ function SettingsContent() {
         </div>
         {kickSetup && !kickSetup.credentials_ok && (
           <p className="text-xs text-cyber-warning">
-            Configura KICK_CLIENT_ID en Render. Redirect:{" "}
+            Configura KICK_CLIENT_ID y KICK_CLIENT_SECRET en Vercel (proyecto anti-bots-api). Redirect:{" "}
             <code className="text-cyber-info break-all">{kickSetup.redirect_uri}</code>
           </p>
         )}

@@ -101,7 +101,7 @@ export function ViewerFlowDashboard({
             <div>
               <h2 className="text-lg font-bold text-white">Viewer Flow Intelligence</h2>
               <p className="text-xs text-cyber-muted">
-                Kick · YouTube Live · TikTok — flujo, raids, viewbots, engagement
+                Twitch · Kick · YouTube Live · TikTok — flujo, raids, viewbots, engagement
               </p>
             </div>
           </div>
@@ -121,7 +121,7 @@ export function ViewerFlowDashboard({
         </div>
         {overview && (
           <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2 text-center">
-            <MetricCard label="Streams activos" value={overview.active_non_twitch ?? 0} />
+            <MetricCard label="Streams activos" value={overview.active_streams ?? overview.active_non_twitch ?? 0} />
             <MetricCard
               label="Threat global"
               value={`${overview.global_threat_score ?? 0}`}

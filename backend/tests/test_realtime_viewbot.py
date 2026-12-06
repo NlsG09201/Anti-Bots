@@ -69,3 +69,78 @@ def test_fingerprint_collision():
     ]
     signals = engine._compute_all_signals(events)
     assert signals.get("fingerprint_collision") is True
+
+
+
+def test_coordinated_follow_bot_burst_with_raid():
+    engine = RealtimeViewbotEngine()
+    now = datetime.now(timezone.utc)
+    events = []
+    for i in range(12):
+        events.append({
+            "ts": (now - timedelta(seconds=i * 2)).isoformat(),
+            "event_type": "channel.follow",
+            "metadata": {},
+        })
+    for i in range(15):
+        events.append({
+            "ts": (now - timedelta(seconds=i)).isoformat(),
+            "event_type": "viewer_join",
+            "ip_address": f"10.0.0.{i % 2}",
+            "fingerprint_hash": "shared-fingerprint",
+            "chat_messages": 0,
+        })
+    events.append({
+        "ts": now.isoformat(),
+        "event_type": "channel.raid",
+        "metadata": {"viewer_count": 120},
+    })
+
+    signals = engine._compute_all_signals(events)
+    assert signals["coordinated_follow_burst"] is True
+    assert signals["coordinated_follow_raid_attack"] is True
+    assessment = engine._fuse_assessment(signals, events)
+    assert assessment.risk_score >= 40
+
+
+def test_legitimate_single_raid_is_not_flagged_as_attack():
+    engine = RealtimeViewbotEngine()
+    now = datetime.now(timezone.utc)
+    events = [{
+        "ts": now.isoformat(),
+        "event_type": "channel.raid",
+        "metadata": {"viewer_count": 250},
+    }]
+
+    signals = engine._compute_all_signals(events)
+    assert signals["raid_event_count"] == 1
+    assert not signals.get("coordinated_follow_raid_attack")
+    assessment = engine._fuse_assessment(signals, events)
+    assert assessment.classification == "clean"
+
+
+
+def test_twitch_raid_eventsub_targets_receiving_channel():
+    from app.integrations.twitch.eventsub import TwitchEventSubClient
+
+    condition = TwitchEventSubClient._subscription_condition(
+        "channel.raid", "broadcaster-123"
+    )
+    assert condition == {"to_broadcaster_user_id": "broadcaster-123"}
+
+    parsed = TwitchEventSubClient.parse_event(
+        {
+            "twitch-eventsub-subscription-type": "channel.raid",
+            "twitch-eventsub-message-timestamp": "2026-12-04T12:00:00Z",
+        },
+        {
+            "subscription": {"condition": condition},
+            "event": {
+                "to_broadcaster_user_id": "broadcaster-123",
+                "from_broadcaster_user_id": "raider-456",
+                "viewers": 75,
+            },
+        },
+    )
+    assert parsed["broadcaster_id"] == "broadcaster-123"
+    assert parsed["type"] == "channel.raid"

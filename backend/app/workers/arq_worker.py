@@ -373,12 +373,15 @@ async def shutdown(ctx: dict) -> None:
     logger.info("arq_worker_shutdown")
 
 
-async def ai_train_models_job(ctx: dict) -> Dict[str, Any]:
+async def ai_train_models_job(ctx: dict, *, tenant_id: str) -> Dict[str, Any]:
+    """Train only on the tenant explicitly requested by a trusted scheduler."""
     from app.ai_intel.learning.adaptive import AdaptiveLearner
     from app.ai_intel.training.pipeline import TrainingPipeline
 
-    train_result = await TrainingPipeline().run()
-    tune_result = await AdaptiveLearner().tune_from_feedback()
+    if not tenant_id or len(tenant_id) > 128:
+        raise ValueError("A valid tenant_id is required")
+    train_result = await TrainingPipeline().run(tenant_id=tenant_id)
+    tune_result = await AdaptiveLearner().tune_from_feedback(tenant_id=tenant_id)
     return {"training": train_result, "adaptive": tune_result}
 
 

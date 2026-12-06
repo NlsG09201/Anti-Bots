@@ -212,11 +212,28 @@ async function request<T>(
     throw rateLimitError(cooldownRemaining);
   }
 
-  const response = await fetch(`${apiBase}${path}`, {
+  // Render Free may return 503 while the service wakes or reconnects to its database.
+  // Retry only auth requests; don't replay general mutations.
+  const authRetryDelaysMs = [1_000, 2_000, 4_000, 8_000];
+  let response = await fetch(`${apiBase}${path}`, {
     ...options,
     headers,
     credentials: "include",
   });
+  for (
+    let retry = 0;
+    isAuthAttempt &&
+      retry < authRetryDelaysMs.length &&
+      (response.status === 502 || response.status === 503 || response.status === 504);
+    retry += 1
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, authRetryDelaysMs[retry]));
+    response = await fetch(`${apiBase}${path}`, {
+      ...options,
+      headers,
+      credentials: "include",
+    });
+  }
 
   if (response.status === 429) {
     const retryAfterMs = retryAfterMilliseconds(response);
@@ -232,7 +249,9 @@ async function request<T>(
       response.status,
       message !== `HTTP ${response.status}`
         ? message
-        : "La API no esta disponible temporalmente. Intentalo de nuevo en unos segundos.",
+        : isAuthAttempt
+          ? "El servidor de autenticación está iniciando o no puede conectarse a la base de datos. Se hicieron varios reintentos; vuelve a intentar en unos segundos."
+          : "La API no esta disponible temporalmente. Intentalo de nuevo en unos segundos.",
       SERVICE_UNAVAILABLE_COOLDOWN_MS,
     );
   }
@@ -741,6 +760,40 @@ export const api = {
         token,
       ),
   },
+  botRegistry: {
+    stats: (token: ApiAuthToken) =>
+      request<BotRegistryStats>("/api/v1/bot-registry/stats", {}, token),
+    search: (
+      token: ApiAuthToken,
+      platform: "twitch" | "kick" | "all" = "all",
+      q = "",
+      limit = 50,
+    ) => {
+      const params = new URLSearchParams({ limit: String(limit) });
+      if (platform !== "all") params.set("platform", platform);
+      if (q.trim()) params.set("q", q.trim());
+      return request<BotRegistrySearchResult>(
+        `/api/v1/bot-registry?${params.toString()}`,
+        {},
+        token,
+      );
+    },
+    syncTwitchInsights: (token: ApiAuthToken) =>
+      request<{ status: string; platform: string; source: string; synced: number }>(
+        "/api/v1/bot-registry/sync/twitchinsights",
+        { method: "POST" },
+        token,
+      ),
+    registerKick: (
+      token: ApiAuthToken,
+      body: { username: string; bot_type: "service" | "viewbot" | "spam" | "unknown"; confidence: number; evidence: string },
+    ) =>
+      request<{ status: string; platform: string; username: string; source: string }>(
+        "/api/v1/bot-registry/kick",
+        { method: "POST", body: JSON.stringify(body) },
+        token,
+      ),
+  },
   soc: {
     overview: (token: ApiAuthToken) =>
       request<{ stats: DashboardStats; soc: SocOverview }>(
@@ -1185,16 +1238,6 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify({ is_active: isActive }),
       }, token),
-  },
-  enterprise: {
-    subscriptionStatus: (token: ApiAuthToken) =>
-      request<{
-        plan: string;
-        billing_provider: string;
-        status: string;
-        activation_required: boolean;
-        limitations: string[];
-      }>("/api/v1/enterprise/subscription/status", {}, token),
   },
   threatIntel: {
     analyze: (token: ApiAuthToken, ip: string, forceRefresh = false) =>
@@ -2100,7 +2143,7 @@ export interface ReviewOptimizationResult {
 
 export interface ViewerFlowMetrics {
   stream_id: string;
-  platform: "kick" | "youtube" | "tiktok";
+  platform: "twitch" | "kick" | "youtube" | "tiktok";
   channel_name?: string;
   is_live?: boolean;
   viewers_current?: number;
@@ -2160,6 +2203,7 @@ export interface ViewerFlowOverview {
   tenant_id?: string;
   streams?: ViewerFlowMetrics[];
   global_threat_score?: number;
+  active_streams?: number;
   active_non_twitch?: number;
   total_suspicious?: number;
   attack_feed?: ViewerFlowTimelinePoint[];
@@ -2247,6 +2291,31 @@ export interface KickBotSettings {
   is_live?: boolean;
   enabled: boolean;
   commands: KickBotCommand[];
+}
+
+export interface BotRegistryStats {
+  total: number;
+  twitch: number;
+  kick: number;
+  sources: { twitchinsights: number; kick_manual_reviewed: number };
+}
+
+export interface BotRegistryEntry {
+  platform: "twitch" | "kick";
+  username: string;
+  source: string;
+  bot_type: string;
+  confidence: number;
+  channel_count: number;
+  last_seen_at?: string | null;
+  evidence?: string | null;
+}
+
+export interface BotRegistrySearchResult {
+  total: number;
+  limit: number;
+  offset: number;
+  items: BotRegistryEntry[];
 }
 
 export interface TwitchBotsOverview {

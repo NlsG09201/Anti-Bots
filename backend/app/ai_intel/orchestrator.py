@@ -97,6 +97,7 @@ class AIIntelligenceOrchestrator:
                 vector,
                 coordination_score=coord_score,
                 reputation_penalty=rep_penalty,
+                tenant_id=str(tenant_id),
             )
 
         AI_ASSESSMENTS_TOTAL.labels(

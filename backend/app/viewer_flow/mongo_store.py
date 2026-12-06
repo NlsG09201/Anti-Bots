@@ -47,6 +47,7 @@ class ViewerFlowMongoStore:
             "platform": snapshot.metrics.platform,
             "metrics": snapshot.metrics.model_dump(),
             "suspicious_count": len(snapshot.suspicious_viewers),
+            "snapshot": snapshot.model_dump(),
             "updated_at": datetime.now(timezone.utc),
         }
         await db[COL_SNAPSHOTS].update_one(
@@ -55,17 +56,65 @@ class ViewerFlowMongoStore:
             upsert=True,
         )
 
-    async def list_snapshots(self, tenant_id: str) -> List[ViewerFlowMetrics]:
+    async def get_snapshot(
+        self, tenant_id: str, stream_id: str
+    ) -> Optional[ViewerFlowStreamSnapshot]:
+        db = await get_mongo_db()
+        if db is None:
+            return None
+        doc = await db[COL_SNAPSHOTS].find_one(
+            {"tenant_id": tenant_id, "stream_id": stream_id}
+        )
+        if not doc:
+            return None
+        stored = doc.get("snapshot")
+        if isinstance(stored, dict):
+            try:
+                return ViewerFlowStreamSnapshot.model_validate(stored)
+            except Exception as exc:
+                logger.warning("viewer_flow_snapshot_restore_failed", error=str(exc)[:150])
+        # Backward compatibility with documents written before full snapshots.
+        metrics = doc.get("metrics")
+        if metrics:
+            try:
+                return ViewerFlowStreamSnapshot(
+                    metrics=ViewerFlowMetrics.model_validate(metrics)
+                )
+            except Exception as exc:
+                logger.warning("viewer_flow_legacy_snapshot_restore_failed", error=str(exc)[:150])
+        return None
+
+    async def list_full_snapshots(
+        self, tenant_id: str
+    ) -> List[ViewerFlowStreamSnapshot]:
         db = await get_mongo_db()
         if db is None:
             return []
         cursor = db[COL_SNAPSHOTS].find({"tenant_id": tenant_id}).limit(50)
-        out: List[ViewerFlowMetrics] = []
+        out: List[ViewerFlowStreamSnapshot] = []
         async for doc in cursor:
-            m = doc.get("metrics")
-            if m:
-                out.append(ViewerFlowMetrics.model_validate(m))
+            stored = doc.get("snapshot")
+            if isinstance(stored, dict):
+                try:
+                    out.append(ViewerFlowStreamSnapshot.model_validate(stored))
+                    continue
+                except Exception as exc:
+                    logger.warning("viewer_flow_snapshot_restore_failed", error=str(exc)[:150])
+            metrics = doc.get("metrics")
+            if metrics:
+                try:
+                    out.append(
+                        ViewerFlowStreamSnapshot(
+                            metrics=ViewerFlowMetrics.model_validate(metrics)
+                        )
+                    )
+                except Exception as exc:
+                    logger.warning("viewer_flow_legacy_snapshot_restore_failed", error=str(exc)[:150])
         return out
+
+    async def list_snapshots(self, tenant_id: str) -> List[ViewerFlowMetrics]:
+        snapshots = await self.list_full_snapshots(tenant_id)
+        return [snapshot.metrics for snapshot in snapshots]
 
     async def cross_platform_usernames(
         self, tenant_id: str, username: str

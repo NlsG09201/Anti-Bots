@@ -521,3 +521,33 @@ class ThreatAnalyticsDaily(UUIDMixin, Base):
     avg_risk_score: Mapped[float] = mapped_column(Float, default=0.0)
     max_risk_score: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class KnownBotAccount(Base):
+    """Global, source-attributed registry of known bot accounts."""
+
+    __tablename__ = "known_bot_accounts"
+    __table_args__ = (
+        UniqueConstraint(
+            "platform",
+            "normalized_username",
+            "source",
+            name="uq_known_bot_accounts_platform_username_source",
+        ),
+        Index("ix_known_bot_accounts_platform_username", "platform", "normalized_username"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    username: Mapped[str] = mapped_column(String(100), nullable=False)
+    normalized_username: Mapped[str] = mapped_column(String(100), nullable=False)
+    source: Mapped[str] = mapped_column(String(40), nullable=False)
+    bot_type: Mapped[str] = mapped_column(String(30), nullable=False, default="unknown")
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    channel_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    evidence: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )

@@ -72,7 +72,7 @@ async def kick_authorize(
 ):
     if not kick_credentials_valid():
         raise ValidationError(
-            "Kick OAuth no configurado. Define KICK_CLIENT_ID en Render."
+            "Kick OAuth no configurado. Configura KICK_CLIENT_ID y KICK_CLIENT_SECRET en Vercel (proyecto anti-bots-api)."
         )
     if upgrade_stream_id:
         result = await db.execute(

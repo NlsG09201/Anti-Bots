@@ -1,4 +1,4 @@
-"""Viewer Flow Intelligence API — Kick / YouTube / TikTok."""
+"""Viewer Flow Intelligence API — Twitch / Kick / YouTube / TikTok."""
 
 from __future__ import annotations
 
@@ -10,9 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import AnalystUser, get_db
-from app.core.config import get_settings
 from app.core.logging import get_logger
-from app.infrastructure.database.models import Platform, Stream
+from app.infrastructure.database.models import Stream
 from app.services.dashboard.metrics import get_tenant_stream_ids
 from app.viewer_flow.engine import get_viewer_flow_engine
 
@@ -46,19 +45,34 @@ async def viewer_flow_stream(
     stream = await db.get(Stream, stream_id)
     if not stream or stream.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Stream not found")
-    if stream.platform == Platform.TWITCH:
-        raise HTTPException(status_code=400, detail="Use Twitch viewers module")
-    snap = await engine.get_stream_snapshot(str(stream_id))
-    if not snap:
-        await engine.record_viewer_pulse(
-            tenant_id=str(current_user.tenant_id),
+
+    # Vercel/serverless requests cannot rely on a permanently running polling worker.
+    # Refresh the platform live status whenever the dashboard polls this stream.
+    try:
+        from app.services.platforms.registry import get_platform_adapter
+
+        adapter = get_platform_adapter(stream.platform)
+        live = await adapter.fetch_live_status(stream)
+        stream.is_live = bool(live.is_live)
+        stream.viewer_count = int(live.viewer_count or 0)
+        await db.commit()
+    except Exception as exc:
+        logger.warning(
+            "viewer_flow_live_refresh_failed",
             stream_id=str(stream.id),
-            platform=stream.platform,
-            channel_name=stream.channel_name,
-            viewer_count=stream.viewer_count or 0,
-            is_live=stream.is_live,
+            platform=stream.platform.value,
+            error=str(exc)[:180],
         )
-        snap = await engine.get_stream_snapshot(str(stream_id))
+
+    await engine.record_viewer_pulse(
+        tenant_id=str(current_user.tenant_id),
+        stream_id=str(stream.id),
+        platform=stream.platform,
+        channel_name=stream.channel_name,
+        viewer_count=int(stream.viewer_count or 0),
+        is_live=bool(stream.is_live),
+    )
+    snap = await engine.get_stream_snapshot(str(stream_id), str(current_user.tenant_id))
     if not snap:
         raise HTTPException(status_code=404, detail="No flow data yet")
     return {"enabled": True, **snap.model_dump()}
@@ -68,10 +82,12 @@ async def viewer_flow_stream(
 async def viewer_flow_timeline(
     stream_id: UUID,
     current_user: AnalystUser,
+    db: AsyncSession = Depends(get_db),
     limit: int = Query(60, ge=1, le=200),
 ) -> Dict[str, Any]:
+    await _assert_tenant_stream(db, stream_id, current_user.tenant_id)
     engine = get_viewer_flow_engine()
-    snap = await engine.get_stream_snapshot(str(stream_id))
+    snap = await engine.get_stream_snapshot(str(stream_id), str(current_user.tenant_id))
     if not snap:
         return {"timeline": [], "count": 0}
     timeline = snap.timeline[-limit:]
@@ -82,10 +98,12 @@ async def viewer_flow_timeline(
 async def viewer_flow_suspicious(
     stream_id: UUID,
     current_user: AnalystUser,
+    db: AsyncSession = Depends(get_db),
     limit: int = Query(40, ge=1, le=100),
 ) -> Dict[str, Any]:
+    await _assert_tenant_stream(db, stream_id, current_user.tenant_id)
     engine = get_viewer_flow_engine()
-    snap = await engine.get_stream_snapshot(str(stream_id))
+    snap = await engine.get_stream_snapshot(str(stream_id), str(current_user.tenant_id))
     if not snap:
         return {"suspicious": [], "count": 0}
     rows = snap.suspicious_viewers[:limit]
@@ -126,8 +144,6 @@ async def viewer_flow_scan_stream(
     stream = await db.get(Stream, stream_id)
     if not stream or stream.tenant_id != current_user.tenant_id:
         raise HTTPException(status_code=404, detail="Stream not found")
-    if stream.platform == Platform.TWITCH:
-        raise HTTPException(status_code=400, detail="Non-Twitch only")
     sync_result = await PlatformSyncService(db).sync_viewers(stream)
     await engine.record_viewer_pulse(
         tenant_id=str(current_user.tenant_id),
@@ -138,9 +154,25 @@ async def viewer_flow_scan_stream(
         is_live=sync_result.get("is_live", stream.is_live),
     )
     await db.commit()
-    snap = await engine.get_stream_snapshot(str(stream_id))
+    snap = await engine.get_stream_snapshot(str(stream_id), str(current_user.tenant_id))
     return {
         "ok": True,
         "sync": sync_result,
         "flow": snap.model_dump() if snap else None,
     }
+
+
+async def _assert_tenant_stream(
+    db: AsyncSession, stream_id: UUID, tenant_id: UUID
+) -> Stream:
+    """Return a stream only when it belongs to the authenticated tenant."""
+    result = await db.execute(
+        select(Stream).where(
+            Stream.id == stream_id,
+            Stream.tenant_id == tenant_id,
+        )
+    )
+    stream = result.scalar_one_or_none()
+    if stream is None:
+        raise HTTPException(status_code=404, detail="Stream not found")
+    return stream

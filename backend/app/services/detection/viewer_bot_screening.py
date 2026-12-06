@@ -6,10 +6,11 @@ from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.infrastructure.database.models import Platform, Stream
+from app.infrastructure.database.models import KnownBotAccount, Platform, Stream
 from app.core.logging import get_logger
 from app.integrations.twitch.chat_filters import (
     TWITCH_CHAT_BOTS,
@@ -98,6 +99,7 @@ class ViewerBotScreeningService:
                 "twitch_insights_matched": 0,
                 "twitch_insights_db_size": 0,
                 "twitchbots_info_matched": 0,
+                "registry_matched": 0,
             }
 
         tenant_id = str(stream.tenant_id) if stream else ""
@@ -107,6 +109,46 @@ class ViewerBotScreeningService:
         if is_twitch:
             insights_db = get_twitch_insights_db()
             await insights_db.ensure_loaded()
+
+        registry_result = await db.execute(
+            select(KnownBotAccount).where(
+                KnownBotAccount.platform == platform,
+                KnownBotAccount.normalized_username.in_([name.lower() for name in usernames]),
+                KnownBotAccount.is_active.is_(True),
+            )
+        )
+        registry_verdicts: Dict[str, Dict[str, Any]] = {}
+        for account in registry_result.scalars().all():
+            if account.bot_type == "service":
+                registry_verdicts[account.normalized_username] = {
+                    "is_malicious": False,
+                    "classification": "trusted_bot",
+                    "confidence": float(account.confidence),
+                    "risk_score": 0.0,
+                    "risk_description": "Cuenta de servicio/bot legítimo registrada y revisada en el directorio de StreamShield.",
+                    "source": account.source,
+                    "needs_ai": False,
+                }
+            elif account.bot_type in ("viewbot", "spam", "viewerlist_bot"):
+                registry_verdicts[account.normalized_username] = {
+                    "is_malicious": True,
+                    "classification": "known_bot",
+                    "confidence": float(account.confidence),
+                    "risk_score": max(70.0, min(98.0, float(account.confidence) * 100.0)),
+                    "risk_description": f"Cuenta registrada como {account.bot_type} en el directorio de StreamShield; requiere revisión antes de sancionar.",
+                    "source": account.source,
+                    "needs_ai": False,
+                }
+            else:
+                registry_verdicts[account.normalized_username] = {
+                    "is_malicious": False,
+                    "classification": "review",
+                    "confidence": float(account.confidence),
+                    "risk_score": 50.0,
+                    "risk_description": "Cuenta registrada como bot sin clasificación concluyente; requiere revisión.",
+                    "source": account.source,
+                    "needs_ai": False,
+                }
 
         tbi_map: Dict[str, Any] = {}
         tbi_svc = get_twitchbots_verification_service()
@@ -129,6 +171,7 @@ class ViewerBotScreeningService:
             channel_name,
             usernames,
             tbi_verdicts=tbi_map,
+            registry_verdicts=registry_verdicts,
             platform=platform,
         )
         viewer_svc = ViewerSessionService(db)
@@ -137,6 +180,7 @@ class ViewerBotScreeningService:
         review_required = 0
         insights_matched = 0
         tbi_matched = 0
+        registry_matched = 0
 
         for session in sessions:
             uname = session.platform_username or ""
@@ -150,6 +194,8 @@ class ViewerBotScreeningService:
                 insights_matched += 1
             if verdict.get("source") == "twitchbots_info":
                 tbi_matched += 1
+            if verdict.get("source") in ("kick_manual_reviewed", "twitchinsights"):
+                registry_matched += 1
             if verdict.get("classification") == "known_bot":
                 session.is_suspected_bot = True
                 session.risk_score = max(session.risk_score, float(verdict.get("risk_score", 55)))
@@ -165,6 +211,7 @@ class ViewerBotScreeningService:
             "twitch_insights_matched": insights_matched,
             "twitch_insights_db_size": insights_db.size if insights_db else 0,
             "twitchbots_info_matched": tbi_matched,
+            "registry_matched": registry_matched,
         }
 
     async def analyze_usernames(
@@ -173,6 +220,7 @@ class ViewerBotScreeningService:
         usernames: List[str],
         *,
         tbi_verdicts: Optional[Dict[str, Dict[str, Any]]] = None,
+        registry_verdicts: Optional[Dict[str, Dict[str, Any]]] = None,
         platform: str = "twitch",
     ) -> Dict[str, Dict[str, Any]]:
         """Devuelve dict keyed by lowercase username."""
@@ -182,12 +230,17 @@ class ViewerBotScreeningService:
             insights_db = get_twitch_insights_db()
             await insights_db.ensure_loaded()
         tbi_verdicts = tbi_verdicts or {}
+        registry_verdicts = registry_verdicts or {}
 
         results: Dict[str, Dict[str, Any]] = {}
         needs_ai: List[str] = []
 
         for name in usernames:
             key = name.lower()
+            registry_v = registry_verdicts.get(key)
+            if registry_v:
+                results[key] = dict(registry_v)
+                continue
             tbi_v = tbi_verdicts.get(key) if is_twitch else None
             if tbi_v and tbi_v.get("is_malicious"):
                 if key in TWITCH_CHAT_BOTS:

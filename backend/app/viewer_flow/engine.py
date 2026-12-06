@@ -1,4 +1,4 @@
-"""Viewer Flow Intelligence Engine — Kick / YouTube / TikTok."""
+"""Viewer Flow Intelligence Engine — Twitch / Kick / YouTube / TikTok."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ settings = get_settings()
 
 _ENGINE: Optional["ViewerFlowEngine"] = None
 
-_NON_TWITCH = frozenset({Platform.KICK, Platform.YOUTUBE, Platform.TIKTOK})
+_SUPPORTED_PLATFORMS = frozenset({Platform.TWITCH, Platform.KICK, Platform.YOUTUBE, Platform.TIKTOK})
 
 
 class ViewerFlowEngine:
@@ -79,7 +79,7 @@ class ViewerFlowEngine:
 
     def _platform_name(self, platform: Platform) -> Optional[PlatformName]:
         val = platform.value if hasattr(platform, "value") else str(platform)
-        if val in ("kick", "youtube", "tiktok"):
+        if val in ("twitch", "kick", "youtube", "tiktok"):
             return val  # type: ignore[return-value]
         return None
 
@@ -112,6 +112,10 @@ class ViewerFlowEngine:
                 value=snap.metrics.suspicious_growth_score,
                 severity="critical",
             )
+        try:
+            await self._mongo.upsert_snapshot(tenant_id, snap)
+        except Exception as exc:
+            logger.warning("viewer_flow_snapshot_persist_failed", error=str(exc)[:150])
         await self._broadcast_stream(tenant_id, snap)
 
     async def record_platform_event(
@@ -163,6 +167,10 @@ class ViewerFlowEngine:
         if event_type == "stream.offline":
             state.mark_offline()
         snap = analyze_stream(state)
+        try:
+            await self._mongo.upsert_snapshot(tenant_id, snap)
+        except Exception as exc:
+            logger.warning("viewer_flow_snapshot_persist_failed", error=str(exc)[:150])
         await self._broadcast_stream(tenant_id, snap)
 
     async def _broadcast_stream(
@@ -181,15 +189,20 @@ class ViewerFlowEngine:
         )
 
     async def get_stream_snapshot(
-        self, stream_id: str
+        self, stream_id: str, tenant_id: str
     ) -> Optional[ViewerFlowStreamSnapshot]:
         state = self._tracker.get(stream_id)
-        if state:
+        if state and state.tenant_id == tenant_id:
             snap = analyze_stream(state)
+        else:
+            # Serverless instances are ephemeral: restore the last persisted
+            # snapshot when this request lands on a cold or different instance.
+            snap = await self._mongo.get_snapshot(tenant_id, stream_id)
+        if snap:
             for row in snap.suspicious_viewers:
                 if row.username:
                     row.cross_platform_hits = await self._mongo.cross_platform_usernames(
-                        state.tenant_id, row.username
+                        tenant_id, row.username
                     )
             return snap
         return None
@@ -197,22 +210,24 @@ class ViewerFlowEngine:
     async def build_overview(self, tenant_id: str) -> ViewerFlowOverview:
         if not self.enabled:
             return ViewerFlowOverview(enabled=False, tenant_id=tenant_id)
+        snapshots_by_stream: Dict[str, ViewerFlowStreamSnapshot] = {
+            snapshot.metrics.stream_id: snapshot
+            for snapshot in await self._mongo.list_full_snapshots(tenant_id)
+        }
+        # Merge local hot state over durable snapshots. This keeps the overview
+        # complete when requests are spread across multiple serverless instances.
+        for state in self._tracker.all_for_tenant(tenant_id):
+            snapshots_by_stream[state.stream_id] = analyze_stream(state)
+
         streams_metrics = []
         feed: List[ViewerFlowTimelinePoint] = []
         total_suspicious = 0
         max_threat = 0.0
-
-        live_states = self._tracker.all_for_tenant(tenant_id)
-        if not live_states:
-            stored = await self._mongo.list_snapshots(tenant_id)
-            streams_metrics = stored
-        else:
-            for state in live_states:
-                snap = analyze_stream(state)
-                streams_metrics.append(snap.metrics)
-                total_suspicious += len(snap.suspicious_viewers)
-                max_threat = max(max_threat, snap.metrics.threat_score)
-                feed.extend(snap.timeline[-3:])
+        for snap in snapshots_by_stream.values():
+            streams_metrics.append(snap.metrics)
+            total_suspicious += len(snap.suspicious_viewers)
+            max_threat = max(max_threat, snap.metrics.threat_score)
+            feed.extend(snap.timeline[-3:])
 
         feed.sort(key=lambda x: x.ts, reverse=True)
         return ViewerFlowOverview(
@@ -220,20 +235,24 @@ class ViewerFlowEngine:
             tenant_id=tenant_id,
             streams=streams_metrics,
             global_threat_score=round(max_threat, 2),
-            active_non_twitch=len(streams_metrics),
+            active_streams=sum(1 for metrics in streams_metrics if metrics.is_live),
+            active_non_twitch=sum(
+                1 for metrics in streams_metrics
+                if metrics.is_live and metrics.platform != "twitch"
+            ),
             total_suspicious=total_suspicious,
             attack_feed=feed[:25],
         )
 
     async def reconcile_tenant_streams(self, tenant_id: str) -> None:
-        """Load live non-Twitch streams from DB for cold start."""
+        """Load live streams from all supported platforms for cold start."""
         try:
             async with AsyncSessionLocal() as db:
                 result = await db.execute(
                     select(Stream).where(
                         Stream.tenant_id == UUID(tenant_id),
                         Stream.platform.in_(
-                            [Platform.KICK, Platform.YOUTUBE, Platform.TIKTOK]
+                            list(_SUPPORTED_PLATFORMS)
                         ),
                         Stream.is_live.is_(True),
                     )

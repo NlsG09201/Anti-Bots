@@ -69,16 +69,16 @@ jobs:
           python -m pip install pip-audit
           pip-audit --vulnerability-service osv -r requirements.txt -r requirements-dev.txt
       - name: Lint import graph
-        run: python -c "from app.main import app; print(app.title)"
+        run: python -c "from app.main import app; print(type(app).__name__)"
       - name: Compile Python sources
         run: python -m compileall -q app scripts tests
       - name: Tests
-        run: pytest tests/ -q --tb=short --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml
+        run: python -m pytest tests/ -q --tb=short --cov=app --cov-report=term-missing --cov-report=xml:coverage.xml
         env:
           DATABASE_URL: "sqlite+aiosqlite:///:memory:"
-          REDIS_URL: ""
+          REDIS_URL: "redis://localhost:6379/15"
           JWT_SECRET_KEY: ci-test-secret-min-32-chars-long
-          AES_ENCRYPTION_KEY: ci-test-encryption-key-32b!!
+          AES_ENCRYPTION_KEY: ci-test-encryption-key-minimum-32-characters
       - name: Upload backend coverage report
         if: always()
         uses: actions/upload-artifact@v4

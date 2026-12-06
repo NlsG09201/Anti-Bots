@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import AdminUser, CurrentUser
 from app.core.exceptions import NotFoundError, ValidationError
-from app.infrastructure.database.models import AuditLog, User, UserRole
+from app.infrastructure.database.models import User, UserRole
 from app.infrastructure.database.session import get_db
 
 router = APIRouter(prefix="/users", tags=["User Management"])
@@ -87,16 +87,7 @@ async def update_user_role(
     if not user:
         raise NotFoundError("User")
 
-    previous_role = user.role
     user.role = data.role
-    db.add(AuditLog(
-        tenant_id=current_user.tenant_id,
-        user_id=current_user.id,
-        action="update_user_role",
-        resource_type="user",
-        resource_id=str(user.id),
-        details={"previous_role": previous_role.value, "new_role": data.role.value},
-    ))
     await db.flush()
 
     return UserListItem(
@@ -130,16 +121,7 @@ async def update_user_status(
     if not user:
         raise NotFoundError("User")
 
-    previous_status = user.is_active
     user.is_active = data.is_active
-    db.add(AuditLog(
-        tenant_id=current_user.tenant_id,
-        user_id=current_user.id,
-        action="update_user_status",
-        resource_type="user",
-        resource_id=str(user.id),
-        details={"previous_status": previous_status, "new_status": data.is_active},
-    ))
     await db.flush()
 
     return UserListItem(

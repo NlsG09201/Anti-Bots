@@ -1,7 +1,5 @@
 {
-  "recommendations": [
-    "ms-azuretools.vscode-azurefunctions",
-    "ms-dotnettools.csharp",
-    "openai.chatgpt"
-  ]
+    "recommendations": [
+        "openai.chatgpt"
+    ]
 }

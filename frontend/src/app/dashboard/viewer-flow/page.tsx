@@ -20,18 +20,20 @@ export default function ViewerFlowPage() {
     refetchInterval: 20000,
   });
 
-  const nonTwitchLive = useMemo(
+  const supportedLiveStreams = useMemo(
     () =>
       streams.filter(
         (s) =>
           s.is_live &&
-          ["kick", "youtube", "tiktok"].includes((s.platform || "").toLowerCase()),
+          ["twitch", "kick", "youtube", "tiktok"].includes(
+            (s.platform || "").toLowerCase(),
+          ),
       ),
     [streams],
   );
 
   const activeStream =
-    nonTwitchLive.find((s) => s.id === streamId) ?? nonTwitchLive[0];
+    supportedLiveStreams.find((s) => s.id === streamId) ?? supportedLiveStreams[0];
 
   const { overview, streamSnap, loading, scan } = useViewerFlow(activeStream?.id);
 

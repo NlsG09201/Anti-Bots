@@ -66,6 +66,26 @@ class ChannelMonitorService:
         self.helix = TwitchHelixClient()
         self.bot_screening = ViewerBotScreeningService()
 
+    async def _record_viewer_flow(self, stream: Stream) -> None:
+        """Feed Twitch viewer samples into the shared cross-platform flow engine."""
+        try:
+            from app.viewer_flow import get_viewer_flow_engine
+
+            await get_viewer_flow_engine().record_viewer_pulse(
+                tenant_id=str(stream.tenant_id),
+                stream_id=str(stream.id),
+                platform=stream.platform,
+                channel_name=stream.channel_name,
+                viewer_count=int(stream.viewer_count or 0),
+                is_live=bool(stream.is_live),
+            )
+        except Exception as exc:
+            logger.warning(
+                "twitch_viewer_flow_sample_failed",
+                stream_id=str(stream.id),
+                error=str(exc)[:160],
+            )
+
     async def _screen_viewers_ai(
         self,
         stream: Stream,
@@ -166,6 +186,7 @@ class ChannelMonitorService:
         Es lo mas completo que permite Twitch (no hay API de viewers silenciosos).
         """
         stream = await sync_stream_live_status(self.db, stream)
+        await self._record_viewer_flow(stream)
         meta = dict(stream.settings or {})
         login = meta.get("login") or stream.channel_name.lower()
         has_oauth = bool(stream.oauth_token_encrypted)
@@ -277,6 +298,7 @@ class ChannelMonitorService:
     ) -> Dict[str, Any]:
         """Sincronizacion rapida: Helix chatters (sin IRC largo)."""
         stream = await sync_stream_live_status(self.db, stream)
+        await self._record_viewer_flow(stream)
         meta = dict(stream.settings or {})
         login = meta.get("login") or stream.channel_name.lower()
 
@@ -343,6 +365,7 @@ class ChannelMonitorService:
         irc_duration: float = 55.0,
     ) -> Dict[str, Any]:
         stream = await sync_stream_live_status(self.db, stream)
+        await self._record_viewer_flow(stream)
         meta = dict(stream.settings or {})
         login = meta.get("login") or stream.channel_name.lower()
 

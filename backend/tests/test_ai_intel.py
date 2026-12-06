@@ -60,7 +60,42 @@ async def test_training_pipeline_bootstrap(tmp_path):
     from app.ai_intel.models.registry import MODEL_FILES, ModelRegistry
 
     registry = ModelRegistry(tmp_path / "models")
-    result = await TrainingPipeline(model_registry=registry).run(min_samples=40)
+    result = await TrainingPipeline(model_registry=registry).run(tenant_id="tenant-test", min_samples=40)
     assert result["status"] == "ok"
     assert result["n_samples"] >= 40
     assert all((registry.model_path / filename).is_file() for filename in MODEL_FILES.values())
+
+
+
+def test_model_registry_does_not_write_during_initialization(tmp_path):
+    from app.ai_intel.models.registry import ModelRegistry
+
+    model_path = tmp_path / "read-only-deployment-path"
+    registry = ModelRegistry(model_path)
+    assert registry.version == "1.0.0"
+    assert registry.get_model("anomaly") is None
+    assert not model_path.exists()
+
+
+def test_model_registry_uses_tmp_on_vercel(monkeypatch, tmp_path):
+    from app.ai_intel.models.registry import ModelRegistry
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    registry = ModelRegistry()
+    assert registry.model_path == tmp_path / "streamshield" / "ai_models"
+
+
+
+def test_model_registry_isolates_tenants(tmp_path, monkeypatch):
+    from app.ai_intel.models.registry import ModelRegistry
+
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.setattr("app.ai_intel.models.registry.settings.ai_model_path", str(tmp_path / "models"))
+    ModelRegistry._tenant_instances.clear()
+    first = ModelRegistry.get_for_tenant("tenant-one")
+    second = ModelRegistry.get_for_tenant("tenant-two")
+    assert first.model_path != second.model_path
+    assert first.model_path.parent == second.model_path.parent
+    assert not first.model_path.exists()
+    assert not second.model_path.exists()

@@ -4,12 +4,13 @@ from urllib.parse import urlparse
 from app.core.config import get_settings
 
 PRODUCTION_CALLBACK_URL = (
-    "https://anti-bots.onrender.com/api/v1/integrations/kick/callback"
+    "https://anti-bots-api.vercel.app/api/v1/integrations/kick/callback"
 )
 LEGACY_FRONTEND_CALLBACK_PATH = "/auth/kick/callback"
 BACKEND_CALLBACK_PATH = "/api/v1/integrations/kick/callback"
 INVALID_PRODUCTION_HOSTS = {
     "anti-bots-api.onrender.com",
+    "anti-bots.onrender.com",
     "anti-bots.vercel.app",
     "anti-bots-vhbo.vercel.app",
 }
