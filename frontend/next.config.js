@@ -1,14 +1,14 @@
 /** @type {import('next').NextConfig} */
 const isVercel = process.env.VERCEL === "1";
 const publicApi = process.env.NEXT_PUBLIC_API_URL || "";
-const vercelApiDefault = "https://anti-bots-api.vercel.app";
+const vercelApiDefault = "https://anti-bots.onrender.com";
 
 const isUsableApiTarget = (value) =>
   Boolean(
     value &&
       !value.includes("localhost") &&
       !value.includes("127.0.0.1") &&
-      !value.includes(".onrender.com"),
+      !value.includes(".invalid"),
   );
 
 const configuredApi = [
