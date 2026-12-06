@@ -5,34 +5,25 @@
 - Vercel hosts the Next.js frontend.
 - Render service **Anti-Bots** runs the FastAPI API from `backend/Dockerfile`.
 - Render background worker **anti-bots-worker** runs `backend/Dockerfile.worker`.
-- Render Key Value provides native Redis for ARQ and event queues.
-- The existing Neon PostgreSQL database is retained. This Blueprint does not create, migrate, or delete a PostgreSQL database.
+- Render Key Value **anti-bots-keyvalue** provides native Redis for ARQ and event queues.
+- The existing Neon PostgreSQL database is retained. This configuration does not create, migrate, or delete a PostgreSQL database.
 
-## Vercel settings
+## Vercel
 
-Set the Vercel project Root Directory to `frontend` and Framework Preset to Next.js.
-Set this environment variable for Production (and Preview if those deployments should call production):
+The Vercel project root is `frontend`. Set `API_PROXY_TARGET=https://anti-bots-wb2d.onrender.com` for Production, then redeploy. The Next.js rewrite proxies `/api/*` to the Render API. Keep the Render host in the Twitch/Kick developer-console callback and webhook configuration.
 
-- `API_PROXY_TARGET=https://anti-bots-wb2d.onrender.com`
+## Render
 
-Redeploy the Vercel project after changing the variable. The Next.js rewrite proxies `/api/*` to Render.
+The existing API service is **Anti-Bots** at `https://anti-bots-wb2d.onrender.com`. Keep its existing secrets and database connection unchanged. Set its `REDIS_URL` to the internal connection string from the Key Value instance; never use Upstash REST credentials for ARQ.
 
-## Render Blueprint settings
+The Blueprint defines only the dedicated worker and Key Value resource. Worker credentials and the existing Neon URL are read from the existing API service via `fromService`; no secret values are stored in Git.
 
-Sync `render.yaml` from the `main` branch after reviewing this pull request.
-The existing API is named **Anti-Bots** in Render, so the Blueprint preserves that exact service name to avoid creating a duplicate API.
-The worker uses the dedicated Dockerfile and runs as a separate background process.
+The worker uses the smallest available always-on background-worker compute plan (`0.5c-512mb`), which is paid. Do not approve or provision it until its price is reviewed and explicitly accepted. The Key Value resource is on the Free plan (25 MB, no persistence), so Redis queue contents may be lost if that instance restarts.
 
-For both the API and worker, provide the same existing Neon connection string as `DATABASE_URL`, plus the same existing `APP_SECRET_KEY`, `JWT_SECRET_KEY`, and `AES_ENCRYPTION_KEY`. Do not create a new Neon project or database. Keep secrets in Render Environment, never in Git.
+## Neon quota
 
-The Blueprint creates a Redis-compatible Render Key Value resource and injects its native `REDIS_URL` into the API and worker. Do not use an Upstash REST URL for ARQ.
-
-**Cost note:** Render background workers require a paid compute instance (the Blueprint uses the Starter plan). Review Render's displayed price before syncing/creating the worker. The API remains on its existing Free plan; Key Value is configured on the Free plan.
-
-## Neon quota recovery
-
-If Neon reports `quota exceeded`, the API registration endpoints cannot complete database operations. The worker now retries database initialization once per minute rather than crash-looping. This does not bypass or reset Neon quotas. Restore Neon availability before expecting registration and background processing to work.
+A Neon quota-exceeded response prevents DB-dependent registration and background jobs. The worker retries DB initialization once per minute instead of crash-looping. This does not bypass or reset Neon quotas. Restore Neon availability before expecting registration and DB jobs to work.
 
 ## OAuth callback URLs
 
-Update the Twitch and Kick developer-console callback/webhook URLs to the current Render service URL shown above if they still point to the old `anti-bots.onrender.com` host.
+Use the current Render host `https://anti-bots-wb2d.onrender.com` for Twitch and Kick OAuth callbacks and webhook URLs, and update each provider console if it still references the older Render hostname.

@@ -1,15 +1,15 @@
 /** @type {import('next').NextConfig} */
 const isVercel = process.env.VERCEL === "1";
 const publicApi = process.env.NEXT_PUBLIC_API_URL || "";
-// Current Render service URL. Override with API_PROXY_TARGET in Vercel if the
-// Render service is renamed or a custom domain is configured.
 const renderDefault = "https://anti-bots-wb2d.onrender.com";
 
+const publicApiIsLocal =
+  publicApi.includes("localhost") || publicApi.includes("127.0.0.1");
 const apiTarget = (
   process.env.API_PROXY_TARGET ||
-  (publicApi && !/localhost|127\\.0\\.1/i.test(publicApi) ? publicApi : "") ||
+  (publicApi && !publicApiIsLocal ? publicApi : "") ||
   (isVercel ? renderDefault : "http://localhost:8000")
-).replace(/\\/$/, "");
+).replace(/\/$/, "");
 
 if (isVercel) {
   console.log("[next.config] API proxy ->", apiTarget);
