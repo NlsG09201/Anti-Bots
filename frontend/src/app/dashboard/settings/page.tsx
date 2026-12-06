@@ -9,6 +9,33 @@ import { PlatformBadge } from "@/components/PlatformBadge";
 import { api } from "@/lib/api";
 import { useApiToken, useAuthStore } from "@/stores/authStore";
 
+const CONNECTION_STATUS_LABELS: Record<string, string> = {
+  not_configured: "No configurada",
+  pending_authorization: "Autorización pendiente",
+  connected: "Conectada",
+  degraded: "Degradada",
+  reauthorization_required: "Requiere reautorización",
+  disconnected: "Desconectada",
+  error: "Error",
+};
+
+function ConnectionStatusBadge({ status }: { status?: string }) {
+  const normalized = status || "not_configured";
+  const tone =
+    normalized === "connected"
+      ? "border-cyber-accent/40 text-cyber-accent bg-cyber-accent/10"
+      : normalized === "degraded" || normalized === "pending_authorization"
+        ? "border-cyber-warning/40 text-cyber-warning bg-cyber-warning/10"
+        : normalized === "error" || normalized === "reauthorization_required"
+          ? "border-red-400/40 text-red-300 bg-red-400/10"
+          : "border-cyber-border text-cyber-muted bg-cyber-bg";
+  return (
+    <span className={`inline-flex rounded border px-2 py-1 text-[10px] font-medium ${tone}`}>
+      {CONNECTION_STATUS_LABELS[normalized] || "Estado desconocido"}
+    </span>
+  );
+}
+
 function SettingsContent() {
   const searchParams = useSearchParams();
   const accessToken = useApiToken();
@@ -330,7 +357,15 @@ function SettingsContent() {
                 className="flex flex-wrap items-center justify-between gap-3 p-3 bg-cyber-bg rounded border border-cyber-border"
               >
                 <div>
-                  <span className="text-white font-medium">{ch.channel_name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-white font-medium">{ch.channel_name}</span>
+                    <ConnectionStatusBadge status={ch.connection_status} />
+                  </div>
+                  {ch.connection_error_code && (
+                    <p className="text-[11px] text-cyber-warning mt-1">
+                      Diagnóstico: {ch.connection_error_code}
+                    </p>
+                  )}
                   <p className={ch.chat_events_ready ? "text-cyber-accent text-xs" : "text-cyber-warning text-xs"}>
                     {ch.chat_events_ready
                       ? "EventSub chat activo · permisos listos"
@@ -431,7 +466,15 @@ function SettingsContent() {
                 className="flex flex-wrap items-center justify-between gap-3 p-3 bg-cyber-bg rounded border border-cyber-border"
               >
                 <div>
-                  <span className="text-white">{ch.channel_name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-white">{ch.channel_name}</span>
+                    <ConnectionStatusBadge status={ch.connection_status} />
+                  </div>
+                  {ch.connection_error_code && (
+                    <p className="text-[11px] text-cyber-warning mt-1">
+                      Diagnóstico: {ch.connection_error_code}
+                    </p>
+                  )}
                   <p className="text-xs text-cyber-muted">
                     {ch.is_live ? "LIVE" : "Offline"} · OAuth {ch.has_oauth ? "✓" : "—"}
                   </p>
