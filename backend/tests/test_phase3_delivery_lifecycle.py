@@ -66,7 +66,9 @@ async def test_webhook_ledger_rejects_same_delivery_id_with_different_body(db_se
     }
     await claim_webhook_delivery(db_session, **kwargs)
     with pytest.raises(ValueError, match="payload_mismatch"):
-        await claim_webhook_delivery(db_session, {**kwargs, "raw_body": b'{"content":"changed"}'})
+        await claim_webhook_delivery(
+            db_session, **{**kwargs, "raw_body": b'{"content":"changed"}'}
+        )
 
 
 @pytest.mark.asyncio
