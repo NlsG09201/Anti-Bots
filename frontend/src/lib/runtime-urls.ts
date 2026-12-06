@@ -76,7 +76,7 @@ export function resolveDirectApiBaseUrl(): string {
     if (configured && !isLocalUrl(configured) && configuredHost !== frontendHost) {
       return configured;
     }
-    return "https://anti-bots.onrender.com";
+    return "https://anti-bots-wb2d.onrender.com";
   }
 
   if (configured && !isLocalUrl(configured)) {
