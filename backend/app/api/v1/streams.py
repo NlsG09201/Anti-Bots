@@ -60,6 +60,7 @@ from app.services.streams.helpers import (
     sync_stream_live_status,
 )
 from app.services.viewers.session import ViewerSessionService
+from app.services.saas.entitlements import enforce_new_channel_entitlement
 
 router = APIRouter(prefix="/streams", tags=["Streams"])
 settings = get_settings()
@@ -94,6 +95,8 @@ async def create_stream(
     if existing:
         return _as_stream_response(existing, current_user)
 
+    await enforce_new_channel_entitlement(db, current_user.tenant_id)
+
     stream = Stream(
         tenant_id=current_user.tenant_id,
         owner_id=current_user.id,
@@ -125,7 +128,7 @@ async def watch_channel(
             tenant_id=current_user.tenant_id,
             owner_id=current_user.id,
         )
-    except (ValidationError, NotFoundError):
+    except (ValidationError, NotFoundError, HTTPException):
         raise
     except Exception as exc:
         logger.error(
