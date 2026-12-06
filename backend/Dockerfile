@@ -37,8 +37,8 @@ RUN python -m pip install --no-cache-dir --upgrade --force-reinstall --no-deps \
 RUN find /usr/local/lib/python3.11/site-packages -maxdepth 1 \
       \( -type d -name 'setuptools' -o -type d -name 'setuptools-*.dist-info' -o -type d -name 'setuptools*.egg-info' \) \
       -prune -exec rm -rf {} + \
-    && python -m pip install --no-cache-dir --no-deps --force-reinstall "setuptools==80.9.0" \
-    && python -c 'import importlib.metadata as m; v=m.version("setuptools"); assert v == "80.9.0", f"unexpected setuptools version: {v}"; print(f"Verified setuptools {v}")'
+    && python -m pip install --no-cache-dir --no-deps --force-reinstall "setuptools==84.2.1" \
+    && python -c 'import importlib.metadata as m; v=m.version("setuptools"); assert v == "84.2.1", f"unexpected setuptools version: {v}"; print(f"Verified setuptools {v}")'
 
 COPY . .
 
