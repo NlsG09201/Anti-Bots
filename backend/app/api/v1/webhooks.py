@@ -21,6 +21,10 @@ from app.events.schemas import PipelineEvent
 from app.integrations.twitch.eventsub import TwitchEventSubClient
 from app.infrastructure.cache.redis_client import RedisCache, redis_cache_is_configured
 from app.infrastructure.database.models import KickWebhookEvent, Platform, Stream
+from app.services.webhook_delivery_ledger import (
+    claim_webhook_delivery,
+    finish_webhook_delivery,
+)
 from app.infrastructure.database.session import get_db
 from app.integrations.kick.oauth import KICK_WEBHOOK_EVENTS
 
@@ -128,12 +132,32 @@ async def twitch_webhook(
                 if state == "completed":
                     return Response(status_code=204)
                 return Response(status_code=503)
-            await _process_twitch_notification(
-                request,
+            receipt, receipt_claimed = await claim_webhook_delivery(
                 db,
-                twitch_eventsub_message_timestamp,
-                body,
+                platform=Platform.TWITCH,
+                delivery_id=twitch_eventsub_message_id,
+                event_type=request.headers.get("Twitch-Eventsub-Subscription-Type", "unknown"),
+                raw_body=body,
             )
+            if not receipt_claimed:
+                await cache.set(dedupe_key, "completed", ttl=86400)
+                return Response(status_code=204)
+            try:
+                await _process_twitch_notification(
+                    request,
+                    db,
+                    twitch_eventsub_message_timestamp,
+                    body,
+                )
+            except Exception as processing_exc:
+                await finish_webhook_delivery(
+                    db,
+                    receipt.id,
+                    succeeded=False,
+                    error_code=type(processing_exc).__name__,
+                )
+                raise
+            await finish_webhook_delivery(db, receipt.id, succeeded=True)
             await cache.set(dedupe_key, "completed", ttl=86400)
         except Exception as exc:
             try:
@@ -378,6 +402,17 @@ async def kick_webhook(
             )
         )
         streams = list(result.scalars().all())
+        ledger_receipt, ledger_claimed = await claim_webhook_delivery(
+            db,
+            platform=Platform.KICK,
+            delivery_id=event_id,
+            event_type=event_type,
+            raw_body=body,
+            tenant_id=streams[0].tenant_id if len(streams) == 1 else None,
+            stream_id=streams[0].id if len(streams) == 1 else None,
+        )
+        if not ledger_claimed:
+            return Response(status_code=204)
         pending_events = []
         if not streams:
             db.add(
@@ -440,6 +475,12 @@ async def kick_webhook(
             if not pending_events:
                 return Response(status_code=204)
         if not pending_events:
+            await finish_webhook_delivery(
+                db,
+                ledger_receipt.id,
+                succeeded=False,
+                ignored=True,
+            )
             logger.info("kick_webhook_untracked_broadcaster", event_id=event_id, event_type=event_type)
             return Response(status_code=204)
 
@@ -457,6 +498,7 @@ async def kick_webhook(
                     event_type=event_type,
                     stream_id=str(stored.stream_id),
                 )
+        await finish_webhook_delivery(db, ledger_receipt.id, succeeded=True)
         logger.info(
             "kick_webhook_accepted",
             event_id=event_id,
@@ -465,6 +507,16 @@ async def kick_webhook(
         )
     except Exception as exc:
         await db.rollback()
+        if "ledger_receipt" in locals() and ledger_receipt is not None:
+            try:
+                await finish_webhook_delivery(
+                    db,
+                    ledger_receipt.id,
+                    succeeded=False,
+                    error_code=type(exc).__name__,
+                )
+            except Exception:
+                await db.rollback()
         logger.error("kick_webhook_persist_failed", event_id=event_id, error_type=type(exc).__name__)
         return Response(status_code=503)
 
