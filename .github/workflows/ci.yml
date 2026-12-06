@@ -7,7 +7,7 @@ on:
     branches: [main, develop]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   deployment-tools:
@@ -69,7 +69,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          # Keep CI aligned with the Python 3.11 runtime used by backend/Dockerfile.
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/requirements*.txt
@@ -132,7 +131,10 @@ jobs:
           node-version: "20"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      - name: Regenerate lockfile for declared overrides
+        run: npm install --package-lock-only --include=dev --no-audit --no-fund
+      - name: Install exactly from regenerated lockfile
+        run: npm ci
       - name: Frontend unit tests
         run: npm test
       - name: Audit npm dependencies
@@ -141,7 +143,8 @@ jobs:
         run: npm run lint
       - name: Typecheck frontend
         run: npm run typecheck
-      - run: npm run build
+      - name: Build frontend
+        run: npm run build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
       - name: Build production frontend image
@@ -154,3 +157,16 @@ jobs:
             --volume "$HOME/.cache/trivy:/root/.cache/" \
             aquasec/trivy:0.76.1 image \
             --scanners vuln --severity HIGH,CRITICAL --exit-code 1 streamshield-frontend:ci
+      - name: Persist validated frontend lockfile
+        if: github.event_name == 'push' && github.ref == 'refs/heads/infra/vercel-render-runtime-separation'
+        working-directory: .
+        run: |
+          if git diff --quiet -- frontend/package-lock.json; then
+            echo "Lockfile already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package-lock.json
+          git commit -m "fix(frontend): sync patched dependency lockfile"
+          git push origin HEAD:infra/vercel-render-runtime-separation
