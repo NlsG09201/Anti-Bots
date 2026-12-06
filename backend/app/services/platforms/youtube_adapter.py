@@ -31,8 +31,8 @@ class YouTubePlatformAdapter(PlatformAdapter):
                     viewer_count=int(stats.get("concurrent_viewers") or 0),
                     external_live_id=known_video_id,
                 )
-            # Cached video IDs can become stale after a stream ends. Resolve
-            # the channel again instead of incorrectly declaring it offline.
+            # Stored video IDs can be stale after a broadcast ends. Search
+            # the channel again before declaring the channel offline.
 
         channel = (stream.settings or {}).get("login") or stream.channel_name
         live = await client.search_live_by_channel(channel)
