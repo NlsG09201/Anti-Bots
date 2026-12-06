@@ -128,7 +128,7 @@ async def watch_channel(
             tenant_id=current_user.tenant_id,
             owner_id=current_user.id,
         )
-    except (ValidationError, NotFoundError):
+    except (ValidationError, NotFoundError, HTTPException):
         raise
     except Exception as exc:
         logger.error(
