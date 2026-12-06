@@ -1,11 +1,15 @@
 services:
+  # Existing API service: keep its identity so Blueprint sync updates it
+  # instead of creating a second API instance.
   - type: web
-    name: anti-bots-api
+    name: Anti-Bots
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
     plan: free
+    autoDeployTrigger: commit
+    healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.9"
@@ -28,23 +32,23 @@ services:
       - key: COOKIE_SAMESITE
         value: "none"
       - key: APP_CORS_ORIGINS
-        value: https://anti-bots.vercel.app,https://anti-bots-vhbo.vercel.app
+        value: https://anti-bots.vercel.app,https://anti-bots-vhbo.vercel.app,https://anti-bots-ivory.vercel.app
       - key: APP_FRONTEND_URL
-        value: https://anti-bots.vercel.app
+        value: https://anti-bots-ivory.vercel.app
       - key: TWITCH_REDIRECT_URI
-        value: https://anti-bots.onrender.com/api/v1/integrations/twitch/callback
+        value: https://anti-bots-wb2d.onrender.com/api/v1/integrations/twitch/callback
       - key: TWITCH_EVENTSUB_CALLBACK_URL
-        value: https://anti-bots.onrender.com/api/v1/webhooks/twitch
+        value: https://anti-bots-wb2d.onrender.com/api/v1/webhooks/twitch
       - key: KICK_CLIENT_ID
         sync: false
       - key: KICK_CLIENT_SECRET
         sync: false
       - key: KICK_REDIRECT_URI
-        value: https://anti-bots.onrender.com/api/v1/integrations/kick/callback
+        value: https://anti-bots-wb2d.onrender.com/api/v1/integrations/kick/callback
       - key: KICK_WEBHOOK_CALLBACK_URL
-        value: https://anti-bots.onrender.com/api/v1/webhooks/kick
+        value: https://anti-bots-wb2d.onrender.com/api/v1/webhooks/kick
       - key: TRUSTED_HOSTS
-        value: anti-bots.onrender.com,anti-bots-api.onrender.com
+        value: anti-bots-wb2d.onrender.com,anti-bots.onrender.com,anti-bots-api.onrender.com
       - key: RENDER
         value: "true"
       - key: PLATFORM_MONITOR_RUN_IN_API
@@ -52,7 +56,7 @@ services:
       - key: EVENT_QUEUE_ENABLED
         value: "true"
       - key: EVENT_QUEUE_WORKER_IN_API
-        value: "true"
+        value: "false"
       - key: EVENT_QUEUE_MAX_JOBS
         value: "2"
       - key: EVENT_STREAM_MAX_LEN
@@ -74,11 +78,11 @@ services:
       - key: TWITCHBOTS_INFO_ENABLED
         value: "true"
       - key: WEKA_J48_ENABLED
-        value: "true"
+        value: "false"
       - key: WEKA_PYTHON_ENABLED
-        value: "true"
+        value: "false"
       - key: WEKA_J48_PREFER_WEKA
-        value: "true"
+        value: "false"
       - key: WEKA_JVM_EAGER_START
         value: "false"
       - key: WEKA_JVM_MAX_HEAP
@@ -92,7 +96,65 @@ services:
           name: anti-bots-keyvalue
           type: keyvalue
           property: connectionString
-    healthCheckPath: /health
+
+  # Dedicated worker. Render background workers require a paid compute plan;
+  # the PR keeps this change reviewable before any paid resource is provisioned.
+  - type: worker
+    name: anti-bots-worker
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile.worker
+    dockerContext: .
+    plan: starter
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: APP_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: APP_SECRET_KEY
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: AES_ENCRYPTION_KEY
+        sync: false
+      - key: APP_DEBUG
+        value: "false"
+      - key: RENDER
+        value: "true"
+      - key: PLATFORM_MONITOR_ENABLED
+        value: "true"
+      - key: PLATFORM_MONITOR_RUN_IN_API
+        value: "false"
+      - key: EVENT_QUEUE_ENABLED
+        value: "true"
+      - key: EVENT_QUEUE_WORKER_IN_API
+        value: "false"
+      - key: EVENT_QUEUE_MAX_JOBS
+        value: "2"
+      - key: PLATFORM_HEALTH_ENABLED
+        value: "false"
+      - key: VIEWER_FLOW_ENABLED
+        value: "false"
+      - key: LIVE_INTEL_ENABLED
+        value: "false"
+      - key: TWITCH_INSIGHTS_ENABLED
+        value: "false"
+      - key: WEKA_J48_ENABLED
+        value: "false"
+      - key: WEKA_PYTHON_ENABLED
+        value: "false"
+      - key: WEKA_JVM_EAGER_START
+        value: "false"
+      - key: REDIS_URL
+        fromService:
+          name: anti-bots-keyvalue
+          type: keyvalue
+          property: connectionString
 
   - type: keyvalue
     name: anti-bots-keyvalue

@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-Worker dedicado: monitores Kick / YouTube / TikTok (Render background worker).
-
-No expone HTTP. Menor RAM que el API (sin Weka JVM ni IRC Twitch).
+Dedicated background worker for platform monitoring and queued events.
+It waits and retries when Neon is temporarily unavailable instead of crash-looping.
 """
 from __future__ import annotations
 
@@ -31,6 +30,31 @@ def _handle_signal(*_args) -> None:
     _shutdown.set()
 
 
+async def _wait_for_database() -> None:
+    """Retry database startup at a low rate during Neon quota or availability incidents."""
+    while not _shutdown.is_set():
+        try:
+            await init_database(engine, max_attempts=1)
+            await run_startup_migrations(engine)
+            logger.info("worker_database_ready")
+            return
+        except Exception as exc:
+            logger.warning(
+                "worker_database_unavailable_retrying",
+                error_type=type(exc).__name__,
+                retry_seconds=60,
+            )
+            try:
+                await dispose_database()
+            except Exception:
+                pass
+            try:
+                await asyncio.wait_for(_shutdown.wait(), timeout=60)
+            except asyncio.TimeoutError:
+                continue
+    raise asyncio.CancelledError
+
+
 async def run_worker() -> None:
     invalidate_settings_cache()
     settings = get_settings()
@@ -42,8 +66,7 @@ async def run_worker() -> None:
         max_streams=settings.platform_monitor_max_streams,
     )
 
-    await init_database(engine)
-    await run_startup_migrations(engine)
+    await _wait_for_database()
 
     if settings.mongodb_uri:
         from app.infrastructure.mongodb.startup import ensure_all_mongo_indexes_safe
@@ -65,15 +88,12 @@ async def run_worker() -> None:
 
         await get_viewer_flow_engine().start()
         logger.info("viewer_flow_engine_in_worker")
-
     if settings.live_intel_enabled:
         from app.live_intel import get_live_intel_engine
 
         await get_live_intel_engine().start()
         logger.info("live_intel_sampler_in_worker")
 
-    # ARQ uses the native Redis protocol; Upstash REST credentials only cover
-    # RedisCache operations and cannot be used as an ARQ connection URL.
     arq_task = None
     arq_worker = None
     if redis_is_configured():
@@ -90,7 +110,6 @@ async def run_worker() -> None:
     await _shutdown.wait()
 
     logger.info("platform_monitor_worker_shutting_down")
-    # Cancel arq task
     if arq_task:
         arq_task.cancel()
         try:
@@ -127,6 +146,8 @@ def main() -> None:
     try:
         asyncio.run(run_worker())
     except KeyboardInterrupt:
+        pass
+    except asyncio.CancelledError:
         pass
 
 
