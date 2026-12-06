@@ -1,4 +1,4 @@
-""""Tenant-scoped streaming threat detection and verified moderation actions."""
+"""Tenant-scoped streaming threat detection and verified moderation actions."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -241,4 +241,3 @@ async def mitigate_attack(attack_id: UUID, body: MitigateRequest, current_user: 
     await db.commit()
     return {"executed": True, "platform": stream.platform.value, "action": body.action,
             "target_user_id": target_id, "provider_accepted": True, "attack_id": str(attack.id)}
-"
