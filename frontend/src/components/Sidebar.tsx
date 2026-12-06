@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity, AlertTriangle, Ban, Binary, Bot, Brain, Calculator, ChevronDown, ClipboardList, Code, DatabaseZap,
-  Fingerprint, Globe, LayoutDashboard, LogOut, MessageSquare, Radio, Radar, Rocket,
+  Fingerprint, Globe, LayoutDashboard, LogOut, MessageSquare, MonitorPlay, Radio, Radar, Rocket,
   Settings, Shield, ShieldAlert, Users, X,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
@@ -14,6 +14,7 @@ const navGroups = [
   { label: "Principal", items: [
     { href: "/dashboard", label: "Resumen general", icon: LayoutDashboard },
     { href: "/dashboard/channels", label: "Canales conectados", icon: Radio },
+    { href: "/dashboard/live-control", label: "Sala de control en vivo", icon: MonitorPlay },
     { href: "/dashboard/alerts", label: "Centro de alertas", icon: Shield },
     { href: "/dashboard/cases", label: "Incidentes", icon: ClipboardList },
   ]},
