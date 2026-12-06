@@ -128,6 +128,7 @@ Implemented on this branch:
 Known limitations / remaining implementation:
 - The existing schema does not yet have dedicated incident assignment, SLA, evidence, or collaboration tables; these are represented as append-only AuditLog events for this additive first increment.
 - The JSON report is not a signed PDF/CSV export. Evidence reference strings are internal-only and are not included in the customer report.
+- SLA due-date scheduling, acknowledgement timers, escalation policies, notifications and an analyst-facing frontend are not implemented in this increment.
 - Response decisions are recorded but do not execute provider actions. Provider-specific capability verification and a separate explicit confirmation workflow remain future work.
 - Cross-tenant API integration tests, full CI, dependency/image security scans and Prometheus validation must pass before this phase is considered ready.
 - Phase 4 security, Phase 5 entitlements, Phase 6 completion and Alembic baseline reconciliation remain independent release gates.
