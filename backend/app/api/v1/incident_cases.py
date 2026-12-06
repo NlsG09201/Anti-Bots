@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import AnalystUser
 from app.infrastructure.database.models import (
-    AuditLog, Attack, Incident, IncidentStatus, Stream, User,
+    AuditLog, Attack, Incident, IncidentStatus, Stream, User, UserRole,
 )
 from app.infrastructure.database.session import get_db
 from app.services.incident.case_management import (
@@ -192,6 +192,7 @@ async def list_cases(
 async def list_case_assignees(current_user: AnalystUser, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(
         User.tenant_id == current_user.tenant_id, User.is_active.is_(True),
+        User.role.in_([UserRole.ANALYST, UserRole.ADMIN, UserRole.SUPER_ADMIN]),
     ).order_by(User.username.asc()).limit(200))
     return {"users": [{
         "id": str(user.id), "username": user.username,
