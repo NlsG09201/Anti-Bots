@@ -309,11 +309,15 @@ async def lifespan(app: FastAPI):
                 get_viewer_flow_engine().start(), name="viewer_flow_engine_start"
             )
             logger.info("viewer_flow_engine_in_api")
-        from app.workers.pipeline_consumer import start_pipeline_consumer
-        from app.workers.realtime_subscriber import start_realtime_subscriber
+        if _cfg.event_consumers_in_api:
+            from app.workers.pipeline_consumer import start_pipeline_consumer
+            from app.workers.realtime_subscriber import start_realtime_subscriber
 
-        await start_pipeline_consumer()
-        await start_realtime_subscriber()
+            await start_pipeline_consumer()
+            await start_realtime_subscriber()
+            logger.info("event_consumers_started_in_api")
+        else:
+            logger.info("event_consumers_delegated_to_worker")
         if _cfg.event_queue_enabled and _cfg.event_queue_worker_in_api:
             from app.infrastructure.cache.redis_client import redis_is_configured
 

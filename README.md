@@ -56,6 +56,7 @@ La documentación para las entregas está en [`project-docs/DESARROLLO-WEB-AVANZ
 - Security reporting and incident response: [`SECURITY.md`](SECURITY.md).
 - Docker: consulte [`deploy/DOCKER.md`](deploy/DOCKER.md) para desarrollo, tests, staging y producción.
 - Render: consulte `render.yaml` y `docs/OPENAI_SETUP.md`; los secretos se configuran en el panel de Render o en el flujo de importación protegido.
+- Arquitectura Vercel + Render, API HTTP, worker persistente, proxy y requisitos de coste: `docs/DEPLOYMENT-ARCHITECTURE.md`.
 - VPS: siga [`deploy/vps/README.md`](deploy/vps/README.md).
 - Integraciones de plataforma: [`docs/KICK_WEBHOOKS.md`](docs/KICK_WEBHOOKS.md) y [`docs/PLATFORM_INTEGRATION_AUDIT.md`](docs/PLATFORM_INTEGRATION_AUDIT.md).
 - Esquema PostgreSQL y límites actuales de Alembic: [`docs/DATABASE_MIGRATIONS.md`](docs/DATABASE_MIGRATIONS.md).

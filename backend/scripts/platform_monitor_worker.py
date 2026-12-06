@@ -53,6 +53,14 @@ async def run_worker() -> None:
     orch = get_platform_monitor_orchestrator()
     await orch.start()
 
+    # Durable Redis Streams and pub/sub consumers run only in this persistent worker.
+    from app.workers.pipeline_consumer import start_pipeline_consumer, stop_pipeline_consumer
+    from app.workers.realtime_subscriber import start_realtime_subscriber, stop_realtime_subscriber
+
+    await start_pipeline_consumer()
+    await start_realtime_subscriber()
+    logger.info("event_consumers_started_in_worker")
+
     if settings.platform_health_enabled:
         from app.services.platform_health.engine import get_platform_health_engine
 
@@ -90,6 +98,8 @@ async def run_worker() -> None:
     await _shutdown.wait()
 
     logger.info("platform_monitor_worker_shutting_down")
+    await stop_pipeline_consumer()
+    await stop_realtime_subscriber()
     # Cancel arq task
     if arq_task:
         arq_task.cancel()
@@ -116,16 +126,22 @@ async def run_worker() -> None:
     await dispose_database()
 
 
-def main() -> None:
+async def _run_with_signal_handlers() -> None:
+    # Register handlers on the same event loop that runs the worker. Registering
+    # them on a separate loop before asyncio.run() leaves SIGTERM unhandled.
     if sys.platform != "win32":
-        loop = asyncio.new_event_loop()
+        loop = asyncio.get_running_loop()
         for sig in (signal.SIGTERM, signal.SIGINT):
             try:
                 loop.add_signal_handler(sig, _handle_signal)
-            except NotImplementedError:
+            except (NotImplementedError, RuntimeError):
                 pass
+    await run_worker()
+
+
+def main() -> None:
     try:
-        asyncio.run(run_worker())
+        asyncio.run(_run_with_signal_handlers())
     except KeyboardInterrupt:
         pass
 

@@ -2,7 +2,7 @@ FROM python:3.11-slim AS build-deps
 
 WORKDIR /build
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     gcc libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
@@ -16,11 +16,13 @@ WORKDIR /app
 
 # scikit-learn's native extensions need the OpenMP runtime; the worker does not
 # start Weka's JVM, so a Java runtime is intentionally omitted here.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     libgomp1 libpq5 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build-deps /install/ /usr/local/
+# Refresh setuptools' vendored metadata as well as the standalone packaging tools.
+RUN python -m pip install --no-cache-dir --upgrade 'setuptools>=80.10.2' 'wheel>=0.46.2' 'jaraco.context>=6.1.0'
 COPY . .
 
 RUN adduser --disabled-password --gecos '' appuser && chown -R appuser:appuser /app

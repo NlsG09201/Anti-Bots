@@ -3,7 +3,7 @@ FROM python:3.11-slim AS build-deps
 WORKDIR /build
 
 # Compilers and headers are only needed when pip builds a wheel.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     gcc libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
@@ -19,11 +19,13 @@ WORKDIR /app
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     curl libgomp1 libpq5 openjdk-21-jre-headless \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build-deps /install/ /usr/local/
+# Refresh setuptools' vendored metadata as well as the standalone packaging tools.
+RUN python -m pip install --no-cache-dir --upgrade 'setuptools>=80.10.2' 'wheel>=0.46.2' 'jaraco.context>=6.1.0'
 COPY . .
 
 RUN adduser --disabled-password --gecos '' appuser && chown -R appuser:appuser /app
