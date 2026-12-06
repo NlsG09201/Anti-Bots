@@ -261,3 +261,18 @@ async def test_webhook_delivery_moves_to_dead_letter_after_ten_attempts(db_sessi
     assert claimed is False
     assert dead_letter.status == "dead_letter"
     assert dead_letter.attempts == 10
+
+
+@pytest.mark.asyncio
+async def test_webhook_ledger_hashes_long_provider_delivery_ids(db_session):
+    delivery_id = "provider-" + ("x" * 180)
+    receipt, claimed = await claim_webhook_delivery(
+        db_session,
+        platform=Platform.TWITCH,
+        delivery_id=delivery_id,
+        event_type="channel.follow",
+        raw_body=b"{}",
+    )
+    assert claimed
+    assert receipt.delivery_id == delivery_id
+    assert len(receipt.idempotency_key) == 64
