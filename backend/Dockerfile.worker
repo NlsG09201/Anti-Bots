@@ -21,8 +21,8 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get inst
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build-deps /install/ /usr/local/
-# Patch vulnerable packaging metadata inherited from the slim Python base image.
-RUN python -m pip install --no-cache-dir --upgrade 'wheel>=0.46.2' 'jaraco.context>=6.1.0'
+# Refresh setuptools' vendored metadata as well as the standalone packaging tools.
+RUN python -m pip install --no-cache-dir --upgrade 'setuptools>=80.10.2' 'wheel>=0.46.2' 'jaraco.context>=6.1.0'
 COPY . .
 
 RUN adduser --disabled-password --gecos '' appuser && chown -R appuser:appuser /app
