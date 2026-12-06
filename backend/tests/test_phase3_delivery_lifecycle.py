@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+from unittest.mock import AsyncMock, patch
+
+from httpx import AsyncClient
 
 import pytest
 from sqlalchemy import select
@@ -144,3 +147,40 @@ async def test_platform_connections_are_upserted_and_scoped_by_tenant(db_session
     )
     assert changed.status == ConnectionStatus.DISCONNECTED.value
     assert changed.last_checked_at is not None
+
+
+@pytest.mark.asyncio
+async def test_signed_unsupported_kick_delivery_is_recorded_as_ignored(
+    client: AsyncClient, db_session
+):
+    delivery_id = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+    headers = {
+        "Kick-Event-Message-Id": delivery_id,
+        "Kick-Event-Message-Timestamp": datetime.now(timezone.utc).isoformat(),
+        "Kick-Event-Signature": "verified-by-test",
+        "Kick-Event-Type": "future.event.type",
+        "Kick-Event-Version": "1",
+        "Kick-Event-Subscription-Id": "01ARZ3NDEKTSV4RRFFQ69G5FAV",
+    }
+    with patch(
+        "app.api.v1.webhooks._verify_kick_signature",
+        new=AsyncMock(return_value=True),
+    ):
+        first = await client.post(
+            "/api/v1/webhooks/kick", content=b"{}", headers=headers
+        )
+        duplicate = await client.post(
+            "/api/v1/webhooks/kick", content=b"{}", headers=headers
+        )
+
+    assert first.status_code == 204
+    assert duplicate.status_code == 204
+    receipt = await db_session.scalar(
+        select(WebhookDelivery).where(
+            WebhookDelivery.platform == Platform.KICK,
+            WebhookDelivery.delivery_id == delivery_id,
+        )
+    )
+    assert receipt is not None
+    assert receipt.status == "ignored"
+    assert receipt.attempts == 1
