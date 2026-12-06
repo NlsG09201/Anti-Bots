@@ -133,3 +133,12 @@ Known limitations / remaining implementation:
 - Cross-tenant API integration tests, full CI, dependency/image security scans and Prometheus validation must pass before this phase is considered ready.
 - Phase 4 security, Phase 5 entitlements, Phase 6 completion and Alembic baseline reconciliation remain independent release gates.
 - No production migration, deployment, merge or external moderation action was performed.
+
+### Follow-up: CI remediation and analyst workspace
+
+- Reviewed backend CI run 557's predecessor failure: backend tests, import validation, Python dependency audit and API/worker image builds passed; Trivy failed the runtime image scan with Debian 13 OS findings (58 HIGH) and stale Python metadata findings for `jaraco.context` and `wheel` (2 HIGH). Prometheus validation was skipped because the image scan failed.
+- Updated both API and worker Dockerfiles to upgrade Debian runtime packages and explicitly upgrade/verify the runtime `wheel` and `jaraco.context` distributions, in addition to the existing setuptools remediation.
+- Added a Spanish-language analyst workspace at `/dashboard/cases` with incident queue, severity/state summary, case creation, lifecycle controls, internal/customer-visible notes, evidence references, advisory response decisions and chronological timeline.
+- Added navigation entry and typed frontend API methods for the case endpoints.
+- Tightened customer report projection to include only approved event types and fields; it omits assignment and response-decision internals, internal notes, evidence reference URIs and analyst state-change reasons.
+- CI reruns are queued/in progress for the new commits. The security fix is a candidate remediation only until both API and worker image scans complete successfully.
