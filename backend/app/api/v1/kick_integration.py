@@ -22,6 +22,8 @@ from app.core.logging import get_logger
 from app.core.security import encrypt_value
 from app.infrastructure.cache.redis_client import RedisCache
 from app.infrastructure.database.models import AuditLog, KickWebhookEvent, Platform, Stream, UserRole
+from app.infrastructure.database.models import ConnectionStatus
+from app.services.platform_connection_lifecycle import record_platform_connection, set_platform_connection_status
 from app.infrastructure.database.session import get_db
 from app.infrastructure.repositories.stream_repository import StreamRepository
 from app.integrations.kick.constants import resolve_kick_redirect_uri
@@ -292,6 +294,27 @@ async def kick_callback(
             error_type=type(exc).__name__,
             status_code=getattr(getattr(exc, "response", None), "status_code", None),
         )
+    expires_at = datetime.fromisoformat(meta["oauth_access_expires_at"])
+    await record_platform_connection(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.KICK,
+        external_account_id=user_id,
+        account_display_name=slug,
+        granted_scopes=token_data.get("scope") or [],
+        token_expires_at=expires_at,
+        status=(
+            ConnectionStatus.DEGRADED
+            if meta.get("kick_webhook_subscription_error")
+            else ConnectionStatus.CONNECTED
+        ),
+        error_code=meta.get("kick_webhook_subscription_error"),
+        metadata={
+            "webhook_subscriptions_verified": bool(meta.get("kick_webhook_subscriptions_verified")),
+            "webhook_subscription_count": len(meta.get("kick_webhook_subscriptions") or []),
+        },
+    )
+    await db.commit()
     if upgrade_id:
         return _frontend_redirect("/dashboard/channels?kick=connected")
     return _frontend_redirect("/dashboard/settings?kick=connected")
@@ -568,6 +591,13 @@ async def disconnect_kick_account(
     response = await disconnect_stream_account(
         stream,
         unsubscribe_kick_webhooks=shared_stream is None,
+    )
+    await set_platform_connection_status(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.KICK,
+        external_account_id=stream.external_id,
+        status=ConnectionStatus.DISCONNECTED,
     )
     response["shared_broadcaster_subscription_kept"] = shared_stream is not None
     await db.execute(
