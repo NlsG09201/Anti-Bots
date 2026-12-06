@@ -2,6 +2,9 @@ FROM python:3.11-slim AS build-deps
 
 WORKDIR /build
 
+# Keep Python's bundled packaging tools patched in both build and runtime layers.
+RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel "jaraco.context>=6.1.0"
+
 # Compilers and headers are only needed when pip builds a wheel.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc libpq-dev \
@@ -14,6 +17,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 FROM python:3.11-slim AS runtime
 
 WORKDIR /app
+
+RUN python -m pip install --no-cache-dir --upgrade pip setuptools wheel "jaraco.context>=6.1.0"
 
 # Weka requires a JVM. Keep only runtime libraries in the production image.
 ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
