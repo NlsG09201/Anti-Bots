@@ -1,54 +1,42 @@
 services:
   - type: web
-    name: anti-bots-api
+    name: Anti-Bots
     runtime: docker
     rootDir: backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
     plan: free
+    autoDeployTrigger: commit
+    healthCheckPath: /health
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.11.9"
       - key: APP_ENV
         value: production
-      - key: DATABASE_URL
-        sync: false
-      - key: MONGODB_URI
-        sync: false
-      - key: APP_SECRET_KEY
-        sync: false
-      - key: JWT_SECRET_KEY
-        sync: false
-      - key: AES_ENCRYPTION_KEY
-        sync: false
       - key: APP_DEBUG
         value: "false"
       - key: COOKIE_SECURE
         value: "true"
       - key: COOKIE_SAMESITE
-        value: "none"
+        value: none
       - key: APP_CORS_ORIGINS
-        value: https://anti-bots.vercel.app,https://anti-bots-vhbo.vercel.app
+        value: https://anti-bots.vercel.app,https://anti-bots-ivory.vercel.app,https://anti-bots-nelsonherazo09-6986.vercel.app
       - key: APP_FRONTEND_URL
-        value: https://anti-bots.vercel.app
+        value: https://anti-bots-ivory.vercel.app
       - key: TWITCH_REDIRECT_URI
-        value: https://anti-bots.onrender.com/api/v1/integrations/twitch/callback
+        value: https://anti-bots-wb2d.onrender.com/api/v1/integrations/twitch/callback
       - key: TWITCH_EVENTSUB_CALLBACK_URL
-        value: https://anti-bots.onrender.com/api/v1/webhooks/twitch
-      - key: KICK_CLIENT_ID
-        sync: false
-      - key: KICK_CLIENT_SECRET
-        sync: false
+        value: https://anti-bots-wb2d.onrender.com/api/v1/webhooks/twitch
       - key: KICK_REDIRECT_URI
-        value: https://anti-bots.onrender.com/api/v1/integrations/kick/callback
+        value: https://anti-bots-wb2d.onrender.com/api/v1/integrations/kick/callback
       - key: KICK_WEBHOOK_CALLBACK_URL
-        value: https://anti-bots.onrender.com/api/v1/webhooks/kick
+        value: https://anti-bots-wb2d.onrender.com/api/v1/webhooks/kick
       - key: TRUSTED_HOSTS
-        value: anti-bots.onrender.com,anti-bots-api.onrender.com
-      - key: RENDER
+        value: anti-bots-wb2d.onrender.com,anti-bots.onrender.com,anti-bots-api.onrender.com
+      # Run monitoring and ARQ inside the existing free API service. A separate
+      # Render worker needs a paid compute plan; this avoids enabling billing.
+      - key: PLATFORM_MONITOR_ENABLED
         value: "true"
       - key: PLATFORM_MONITOR_RUN_IN_API
-        value: "false"
+        value: "true"
       - key: EVENT_QUEUE_ENABLED
         value: "true"
       - key: EVENT_QUEUE_WORKER_IN_API
@@ -61,8 +49,6 @@ services:
         value: "false"
       - key: OPENAI_CHAT_ANALYSIS_ENABLED
         value: "false"
-      - key: PLATFORM_MONITOR_ENABLED
-        value: "false"
       - key: LIVE_INTEL_ENABLED
         value: "false"
       - key: PLATFORM_HEALTH_ENABLED
@@ -71,20 +57,14 @@ services:
         value: "false"
       - key: BACKGROUND_CHANNEL_MONITOR_ENABLED
         value: "false"
-      - key: TWITCHBOTS_INFO_ENABLED
-        value: "true"
       - key: WEKA_J48_ENABLED
-        value: "true"
+        value: "false"
       - key: WEKA_PYTHON_ENABLED
-        value: "true"
+        value: "false"
       - key: WEKA_J48_PREFER_WEKA
-        value: "true"
+        value: "false"
       - key: WEKA_JVM_EAGER_START
         value: "false"
-      - key: WEKA_JVM_MAX_HEAP
-        value: 192m
-      - key: WEKA_J48_MIN_TRAINING_SAMPLES
-        value: "50"
       - key: TWITCH_INSIGHTS_ENABLED
         value: "false"
       - key: REDIS_URL
@@ -92,12 +72,36 @@ services:
           name: anti-bots-keyvalue
           type: keyvalue
           property: connectionString
-    healthCheckPath: /health
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_SECRET_KEY
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: AES_ENCRYPTION_KEY
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: TWITCH_CLIENT_ID
+        sync: false
+      - key: TWITCH_CLIENT_SECRET
+        sync: false
+      - key: TWITCH_WEBHOOK_SECRET
+        sync: false
+      - key: KICK_CLIENT_ID
+        sync: false
+      - key: KICK_CLIENT_SECRET
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: YOUTUBE_CLIENT_ID
+        sync: false
+      - key: YOUTUBE_CLIENT_SECRET
+        sync: false
 
   - type: keyvalue
     name: anti-bots-keyvalue
     plan: free
     region: oregon
     maxmemoryPolicy: noeviction
-    persistenceMode: off
     ipAllowList: []
