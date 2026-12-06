@@ -2,24 +2,25 @@ from datetime import datetime, timezone
 import json
 import re
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 import base64
 import time
 import httpx
 from sqlalchemy.exc import IntegrityError
 
+from app.api.dependencies import CurrentUser
 from app.api.v1.schemas import EventIngest
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.events.bus import get_event_bus, ingest_event
 from app.events.schemas import PipelineEvent
 from app.integrations.twitch.eventsub import TwitchEventSubClient
-from app.infrastructure.database.models import KickWebhookEvent, Platform, Stream
+from app.infrastructure.database.models import KickWebhookEvent, Platform, Stream, WebhookDelivery
 from app.services.webhook_delivery_ledger import (
     claim_webhook_delivery,
     finish_webhook_delivery,
@@ -544,3 +545,44 @@ async def legacy_kick_webhook(
         event_version=event_version,
         subscription_id=subscription_id,
     )
+
+
+@router.get("/deliveries")
+async def list_webhook_deliveries(
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+    limit: int = Query(50, ge=1, le=200),
+    platform: Platform | None = Query(None),
+):
+    """Return only the authenticated tenant's webhook receipt metadata."""
+    filters = [WebhookDelivery.tenant_id == current_user.tenant_id]
+    if platform is not None:
+        filters.append(WebhookDelivery.platform == platform)
+
+    total = await db.scalar(
+        select(func.count(WebhookDelivery.id)).where(*filters)
+    )
+    rows = await db.scalars(
+        select(WebhookDelivery)
+        .where(*filters)
+        .order_by(WebhookDelivery.received_at.desc())
+        .limit(limit)
+    )
+    return {
+        "total": int(total or 0),
+        "items": [
+            {
+                "id": str(item.id),
+                "platform": item.platform.value,
+                "delivery_id": item.delivery_id,
+                "event_type": item.event_type,
+                "status": item.status,
+                "attempts": item.attempts,
+                "received_at": item.received_at.isoformat() if item.received_at else None,
+                "processed_at": item.processed_at.isoformat() if item.processed_at else None,
+                "next_retry_at": item.next_retry_at.isoformat() if item.next_retry_at else None,
+                "last_error_code": item.last_error_code,
+            }
+            for item in rows.all()
+        ],
+    }
