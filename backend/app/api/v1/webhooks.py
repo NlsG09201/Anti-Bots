@@ -19,7 +19,6 @@ from app.core.logging import get_logger
 from app.events.bus import get_event_bus, ingest_event
 from app.events.schemas import PipelineEvent
 from app.integrations.twitch.eventsub import TwitchEventSubClient
-from app.infrastructure.cache.redis_client import RedisCache, redis_cache_is_configured
 from app.infrastructure.database.models import KickWebhookEvent, Platform, Stream
 from app.services.webhook_delivery_ledger import (
     claim_webhook_delivery,
