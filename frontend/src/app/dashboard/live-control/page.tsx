@@ -125,14 +125,16 @@ export default function LiveControlPage() {
     setError("");
     setNotice("");
     try {
-      await request(`/api/v1/streams/${encodeURIComponent(selected.id)}/viewers/${encodeURIComponent(viewer.id)}/block`, "POST", {
+      const result = await request(`/api/v1/streams/${encodeURIComponent(selected.id)}/viewers/${encodeURIComponent(viewer.id)}/block`, "POST", {
         action,
         reason: "Actividad sospechosa revisada desde StreamShield",
         duration_seconds: 600,
         duration_hours: 24,
         apply_twitch_ban: true,
       });
-      setNotice(`La solicitud de moderación para ${username} fue procesada por el backend.`);
+      setNotice(result.message || (result.local_only
+        ? `La sanción de ${username} quedó registrada localmente; la plataforma no la aplicó.`
+        : `La plataforma confirmó la moderación de ${username}.`));
       await loadViewers(selected.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "La plataforma no aceptó la acción.");
