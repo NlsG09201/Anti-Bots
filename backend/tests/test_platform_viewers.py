@@ -209,7 +209,15 @@ async def test_screening_does_not_flag_review_classification_as_confirmed_bot(
     class DummyInsightsDb:
         size = 0
 
-    async def fake_analyze(self, channel, usernames, *, tbi_verdicts=None, platform="twitch"):
+    async def fake_analyze(
+        self,
+        channel,
+        usernames,
+        *,
+        tbi_verdicts=None,
+        registry_verdicts=None,
+        platform="twitch",
+    ):
         return {
             username.lower(): {
                 "classification": "review",
