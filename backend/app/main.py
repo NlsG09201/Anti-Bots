@@ -15,6 +15,7 @@ from app.api.v1 import (
     auth,
     attacks,
     ai_insights,
+    analytics,
     assistant,
     detection,
     ai_intel,
@@ -26,6 +27,7 @@ from app.api.v1 import (
     security,
     streams,
     threat_intel,
+    threat_intelligence_advanced,
     streaming_intelligence,
     live_intelligence,
     powerbi_analytics,
@@ -389,6 +391,7 @@ app.include_router(incident_management.router, prefix=API_PREFIX)
 app.include_router(ai_intel.router, prefix=API_PREFIX)
 app.include_router(weka_ml.router, prefix=API_PREFIX)
 app.include_router(threat_intel.router, prefix=API_PREFIX)
+app.include_router(threat_intelligence_advanced.router, prefix=API_PREFIX)
 app.include_router(streaming_intelligence.router, prefix=API_PREFIX)
 app.include_router(live_intelligence.router, prefix=API_PREFIX)
 app.include_router(powerbi_analytics.router, prefix=API_PREFIX)
@@ -398,6 +401,7 @@ app.include_router(viewer_flow.router, prefix=API_PREFIX)
 app.include_router(operations_research.router, prefix=API_PREFIX)
 app.include_router(events_pipeline.router, prefix=API_PREFIX)
 app.include_router(ai_insights.router, prefix=API_PREFIX)
+app.include_router(analytics.router, prefix=API_PREFIX)
 app.include_router(assistant.router, prefix=API_PREFIX)
 app.include_router(webhooks.router, prefix=API_PREFIX)
 app.include_router(webhooks.legacy_kick_router, prefix=API_PREFIX)
