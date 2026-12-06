@@ -21,7 +21,7 @@ from app.core.exceptions import AuthorizationError, NotFoundError, ValidationErr
 from app.core.logging import get_logger
 from app.core.security import encrypt_value
 from app.infrastructure.cache.redis_client import RedisCache
-from app.infrastructure.database.models import AuditLog, KickWebhookEvent, Platform, Stream, UserRole
+from app.infrastructure.database.models import AuditLog, KickWebhookEvent, Platform, PlatformConnection, Stream, UserRole
 from app.infrastructure.database.models import ConnectionStatus
 from app.services.platform_connection_lifecycle import record_platform_connection, set_platform_connection_status
 from app.infrastructure.database.session import get_db
@@ -329,6 +329,15 @@ async def kick_status(current_user: CurrentUser, db: AsyncSession = Depends(get_
         )
     )
     streams = result.scalars().all()
+    connection_rows = (
+        await db.scalars(
+            select(PlatformConnection).where(
+                PlatformConnection.tenant_id == current_user.tenant_id,
+                PlatformConnection.platform == Platform.KICK,
+            )
+        )
+    ).all()
+    connections_by_account = {row.external_account_id: row for row in connection_rows}
     stream_ids = [s.id for s in streams]
     delivery_counts: dict[str, dict[str, int]] = {}
     latest_delivery: dict[str, KickWebhookEvent] = {}
@@ -363,6 +372,35 @@ async def kick_status(current_user: CurrentUser, db: AsyncSession = Depends(get_
                 "external_id": s.external_id,
                 "is_live": s.is_live,
                 "has_oauth": bool(s.oauth_token_encrypted),
+                "connection_status": (
+                    connections_by_account[s.external_id].status
+                    if s.external_id in connections_by_account
+                    else (
+                        ConnectionStatus.CONNECTED.value
+                        if s.oauth_token_encrypted
+                        else ConnectionStatus.NOT_CONFIGURED.value
+                    )
+                ),
+                "connection_last_checked_at": (
+                    connections_by_account[s.external_id].last_checked_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].last_checked_at
+                    else None
+                ),
+                "connection_error_code": (
+                    connections_by_account[s.external_id].last_error_code
+                    if s.external_id in connections_by_account else None
+                ),
+                "granted_scopes": (
+                    connections_by_account[s.external_id].granted_scopes
+                    if s.external_id in connections_by_account else []
+                ),
+                "token_expires_at": (
+                    connections_by_account[s.external_id].token_expires_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].token_expires_at
+                    else None
+                ),
                 "webhook_subscriptions": (s.settings or {}).get("kick_webhook_subscriptions", []),
                 "webhook_subscriptions_verified": (s.settings or {}).get("kick_webhook_subscriptions_verified", False),
                 "webhook_last_checked_at": (s.settings or {}).get("kick_webhook_subscriptions_checked_at"),
