@@ -113,3 +113,22 @@ Phase 7 is ready for review when incident lifecycle, tenant-safe evidence timeli
 - Created branch `phase7/incident-response-case-management` from the Phase 6 branch.
 - Added this implementation and acceptance plan only.
 - No application code, database schema, migrations, deployment configuration or production resources have been changed in Phase 7 yet.
+
+## Implementation progress — 2026-12-06
+
+Implemented on this branch:
+- Added a pure case lifecycle state machine with explicit allowed transitions and terminal closure.
+- Added tenant-scoped case API endpoints for creation, listing, details, state changes, assignment, internal/customer-visible notes, evidence references, timeline, recommendations, response decisions and a redacted JSON report.
+- Reused the existing Incident, Stream, User and AuditLog tables. Case events are appended to tenant-scoped audit records; no new database tables or migrations were introduced.
+- Evidence references receive a SHA-256 digest over their canonical metadata. The API stores references rather than uploading or copying raw evidence payloads.
+- Response recommendations are advisory-only. Recording an approval/rejection does not execute bans, timeouts or platform API calls.
+- Registered the new router and added Phase 7 to CI branch triggers.
+- Added unit tests for valid transitions, terminal closure, invalid states, legacy status mapping and non-executable recommendations.
+
+Known limitations / remaining implementation:
+- The existing schema does not yet have dedicated incident assignment, SLA, evidence, or collaboration tables; these are represented as append-only AuditLog events for this additive first increment.
+- The JSON report is not a signed PDF/CSV export. Evidence reference strings are internal-only and are not included in the customer report.
+- Response decisions are recorded but do not execute provider actions. Provider-specific capability verification and a separate explicit confirmation workflow remain future work.
+- Cross-tenant API integration tests, full CI, dependency/image security scans and Prometheus validation must pass before this phase is considered ready.
+- Phase 4 security, Phase 5 entitlements, Phase 6 completion and Alembic baseline reconciliation remain independent release gates.
+- No production migration, deployment, merge or external moderation action was performed.
