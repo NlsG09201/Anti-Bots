@@ -29,27 +29,35 @@ export function AdminPanel({ security }: AdminPanelProps) {
   const isAdmin = user?.role === "admin" || user?.role === "super_admin";
 
   return (
-    <div className="relative z-10 isolate rounded-xl border border-cyber-border/80 bg-gradient-to-br from-cyber-surface/90 to-cyber-bg/50 p-5">
-      <div className="flex items-center gap-2 mb-4">
-        <Workflow size={18} className="text-cyber-accent" />
-        <p className="text-xs uppercase tracking-widest text-cyber-muted">Panel administrativo</p>
+    <section
+      aria-labelledby="admin-panel-title"
+      className="relative z-0 isolate flex h-fit min-h-0 w-full min-w-0 self-start flex-col overflow-hidden rounded-2xl border border-cyber-border bg-cyber-surface p-4 shadow-sm sm:p-5"
+    >
+      <div className="mb-4 flex min-w-0 items-center gap-2">
+        <Workflow size={18} className="shrink-0 text-cyber-accent" />
+        <h2 id="admin-panel-title" className="truncate text-xs font-semibold uppercase tracking-widest text-cyber-muted">
+          Panel administrativo
+        </h2>
       </div>
-      <p className="truncate text-sm font-medium text-white" title={user?.email || undefined}>
-        {user?.email || "Usuario"}
-      </p>
-      <p className="mt-1 truncate text-xs capitalize text-cyber-muted">
-        Rol: {user?.role ?? "—"}
-      </p>
+
+      <div className="min-w-0 rounded-xl border border-cyber-border bg-cyber-bg p-3">
+        <p className="break-all text-sm font-semibold leading-5 text-cyber-text" title={user?.email || undefined}>
+          {user?.email || "Usuario"}
+        </p>
+        <p className="mt-1 text-xs capitalize text-cyber-muted">
+          Rol: {user?.role ?? "—"}
+        </p>
+      </div>
 
       {security && (
-        <div className="mt-4 grid grid-cols-2 gap-2 text-center">
-          <div className="rounded-lg border border-cyber-border/50 py-2 px-2">
+        <div className="mt-3 grid grid-cols-2 gap-2 text-center">
+          <div className="min-w-0 rounded-xl border border-cyber-border bg-cyber-bg px-2 py-3">
             <p className="text-lg font-mono font-bold text-cyber-danger">
               {security.summary.proxy_detections}
             </p>
             <p className="text-[10px] text-cyber-muted">Proxy</p>
           </div>
-          <div className="rounded-lg border border-cyber-border/50 py-2 px-2">
+          <div className="min-w-0 rounded-xl border border-cyber-border bg-cyber-bg px-2 py-3">
             <p className="text-lg font-mono font-bold text-cyber-warning">
               {security.summary.vpn_detections}
             </p>
@@ -58,25 +66,25 @@ export function AdminPanel({ security }: AdminPanelProps) {
         </div>
       )}
 
-      <div className="mt-4 grid grid-cols-1 gap-2">
+      <nav aria-label="Administración" className="mt-4 grid min-w-0 grid-cols-1 gap-2">
         {adminLinks.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
             prefetch={false}
-            className="flex min-h-9 w-full min-w-0 items-center justify-start gap-2 rounded-md border border-cyber-border/70 px-3 text-xs font-medium text-cyber-muted transition-colors hover:border-cyber-accent/40 hover:bg-cyber-accent/5 hover:text-cyber-text"
+            className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-xl border border-cyber-border bg-cyber-bg px-3 text-xs font-medium text-cyber-muted transition-colors hover:border-cyber-accent/50 hover:bg-cyber-accent/5 hover:text-cyber-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyber-accent"
           >
             <Icon size={16} className="shrink-0" />
-            <span className="truncate">{label}</span>
+            <span className="min-w-0 truncate">{label}</span>
           </Link>
         ))}
-      </div>
+      </nav>
 
       {!isAdmin && (
-        <p className="text-[10px] text-cyber-muted mt-3">
+        <p className="mt-3 rounded-lg border border-cyber-border bg-cyber-bg px-3 py-2 text-[10px] leading-5 text-cyber-muted">
           Algunas acciones requieren rol analyst/admin.
         </p>
       )}
-    </div>
+    </section>
   );
 }
