@@ -48,7 +48,10 @@ async def record_platform_connection(
         db.add(connection)
     connection.account_display_name = (account_display_name or "")[:255] or None
     connection.status = status.value
-    connection.granted_scopes = sorted({str(scope) for scope in (granted_scopes or []) if scope})
+    raw_scopes = granted_scopes or []
+    if isinstance(raw_scopes, str):
+        raw_scopes = raw_scopes.split()
+    connection.granted_scopes = sorted({str(scope) for scope in raw_scopes if scope})
     connection.token_expires_at = token_expires_at
     connection.last_checked_at = now
     connection.last_error_code = (error_code or "")[:80] or None
