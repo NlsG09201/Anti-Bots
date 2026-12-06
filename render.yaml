@@ -1,119 +1,36 @@
 services:
-  # Dedicated worker; uses the same Neon and platform credentials as the
-  # existing API by referencing its environment variables (no secret copying).
-  - type: worker
-    name: anti-bots-worker
+  - type: web
+    name: Anti-Bots
     runtime: docker
-    region: oregon
-    plan: 0.5c-512mb
     rootDir: backend
-    dockerfilePath: ./Dockerfile.worker
+    dockerfilePath: ./Dockerfile
     dockerContext: .
+    plan: free
     autoDeployTrigger: commit
+    healthCheckPath: /health
     envVars:
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
         value: "false"
-      - key: RENDER
+      - key: COOKIE_SECURE
         value: "true"
-      - key: DATABASE_URL
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: DATABASE_URL
-      - key: MONGODB_URI
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: MONGODB_URI
-      - key: APP_SECRET_KEY
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: APP_SECRET_KEY
-      - key: JWT_SECRET_KEY
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: JWT_SECRET_KEY
-      - key: AES_ENCRYPTION_KEY
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: AES_ENCRYPTION_KEY
-      - key: TWITCH_CLIENT_ID
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: TWITCH_CLIENT_ID
-      - key: TWITCH_CLIENT_SECRET
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: TWITCH_CLIENT_SECRET
+      - key: COOKIE_SAMESITE
+        value: none
+      - key: APP_CORS_ORIGINS
+        value: https://anti-bots.vercel.app,https://anti-bots-ivory.vercel.app,https://anti-bots-nelsonherazo09-6986.vercel.app
+      - key: APP_FRONTEND_URL
+        value: https://anti-bots-ivory.vercel.app
       - key: TWITCH_REDIRECT_URI
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: TWITCH_REDIRECT_URI
+        value: https://anti-bots-wb2d.onrender.com/api/v1/integrations/twitch/callback
       - key: TWITCH_EVENTSUB_CALLBACK_URL
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: TWITCH_EVENTSUB_CALLBACK_URL
-      - key: TWITCH_WEBHOOK_SECRET
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: TWITCH_WEBHOOK_SECRET
-      - key: KICK_CLIENT_ID
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: KICK_CLIENT_ID
-      - key: KICK_CLIENT_SECRET
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: KICK_CLIENT_SECRET
+        value: https://anti-bots-wb2d.onrender.com/api/v1/webhooks/twitch
       - key: KICK_REDIRECT_URI
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: KICK_REDIRECT_URI
+        value: https://anti-bots-wb2d.onrender.com/api/v1/integrations/kick/callback
       - key: KICK_WEBHOOK_CALLBACK_URL
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: KICK_WEBHOOK_CALLBACK_URL
-      - key: YOUTUBE_API_KEY
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: YOUTUBE_API_KEY
-      - key: YOUTUBE_CLIENT_ID
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: YOUTUBE_CLIENT_ID
-      - key: YOUTUBE_CLIENT_SECRET
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: YOUTUBE_CLIENT_SECRET
-      - key: YOUTUBE_REDIRECT_URI
-        fromService:
-          name: Anti-Bots
-          type: web
-          envVarKey: YOUTUBE_REDIRECT_URI
-      - key: REDIS_URL
-        fromService:
-          name: anti-bots-keyvalue
-          type: keyvalue
-          property: connectionString
-      - key: PLATFORM_MONITOR_ENABLED
-        value: "true"
+        value: https://anti-bots-wb2d.onrender.com/api/v1/webhooks/kick
+      - key: TRUSTED_HOSTS
+        value: anti-bots-wb2d.onrender.com,anti-bots.onrender.com,anti-bots-api.onrender.com
       - key: PLATFORM_MONITOR_RUN_IN_API
         value: "false"
       - key: EVENT_QUEUE_ENABLED
@@ -124,6 +41,85 @@ services:
         value: "2"
       - key: EVENT_STREAM_MAX_LEN
         value: "1000"
+      - key: AI_ENABLED
+        value: "false"
+      - key: OPENAI_CHAT_ANALYSIS_ENABLED
+        value: "false"
+      - key: PLATFORM_MONITOR_ENABLED
+        value: "false"
+      - key: LIVE_INTEL_ENABLED
+        value: "false"
+      - key: PLATFORM_HEALTH_ENABLED
+        value: "false"
+      - key: VIEWER_FLOW_ENABLED
+        value: "false"
+      - key: BACKGROUND_CHANNEL_MONITOR_ENABLED
+        value: "false"
+      - key: WEKA_J48_ENABLED
+        value: "false"
+      - key: WEKA_PYTHON_ENABLED
+        value: "false"
+      - key: WEKA_J48_PREFER_WEKA
+        value: "false"
+      - key: WEKA_JVM_EAGER_START
+        value: "false"
+      - key: TWITCH_INSIGHTS_ENABLED
+        value: "false"
+      - key: REDIS_URL
+        fromService:
+          name: anti-bots-keyvalue
+          type: keyvalue
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_SECRET_KEY
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: AES_ENCRYPTION_KEY
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: TWITCH_CLIENT_ID
+        sync: false
+      - key: TWITCH_CLIENT_SECRET
+        sync: false
+      - key: TWITCH_WEBHOOK_SECRET
+        sync: false
+      - key: KICK_CLIENT_ID
+        sync: false
+      - key: KICK_CLIENT_SECRET
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: YOUTUBE_CLIENT_ID
+        sync: false
+      - key: YOUTUBE_CLIENT_SECRET
+        sync: false
+
+  - type: worker
+    name: anti-bots-worker
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile.worker
+    dockerContext: .
+    plan: starter
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: PLATFORM_MONITOR_ENABLED
+        value: "true"
+      - key: PLATFORM_MONITOR_RUN_IN_API
+        value: "false"
+      - key: EVENT_QUEUE_ENABLED
+        value: "true"
+      - key: EVENT_QUEUE_WORKER_IN_API
+        value: "false"
+      - key: EVENT_QUEUE_MAX_JOBS
+        value: "2"
       - key: PLATFORM_HEALTH_ENABLED
         value: "false"
       - key: VIEWER_FLOW_ENABLED
@@ -138,3 +134,33 @@ services:
         value: "false"
       - key: WEKA_JVM_EAGER_START
         value: "false"
+      - key: REDIS_URL
+        fromService:
+          name: anti-bots-keyvalue
+          type: keyvalue
+          property: connectionString
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_SECRET_KEY
+        sync: false
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: AES_ENCRYPTION_KEY
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: TWITCH_CLIENT_ID
+        sync: false
+      - key: TWITCH_CLIENT_SECRET
+        sync: false
+      - key: KICK_CLIENT_ID
+        sync: false
+      - key: KICK_CLIENT_SECRET
+        sync: false
+
+  - type: keyvalue
+    name: anti-bots-keyvalue
+    plan: free
+    region: oregon
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
