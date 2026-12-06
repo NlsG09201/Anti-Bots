@@ -31,7 +31,6 @@ from app.infrastructure.database.models import (
     AuditLog,
     Platform,
     Stream,
-    Tenant,
     StreamEvent,
     UserRole,
     ViewerSession,
