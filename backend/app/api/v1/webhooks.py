@@ -126,7 +126,7 @@ async def twitch_webhook(
             if not receipt_claimed:
                 return Response(status_code=204)
             try:
-                await _process_twitch_notification(
+                resolved_stream = await _process_twitch_notification(
                     request,
                     db,
                     twitch_eventsub_message_timestamp,
@@ -140,7 +140,13 @@ async def twitch_webhook(
                     error_code=type(processing_exc).__name__,
                 )
                 raise
-            await finish_webhook_delivery(db, receipt.id, succeeded=True)
+            await finish_webhook_delivery(
+                db,
+                receipt.id,
+                succeeded=True,
+                tenant_id=resolved_stream.tenant_id if resolved_stream else None,
+                stream_id=resolved_stream.id if resolved_stream else None,
+            )
         except ValueError:
             return Response(status_code=409)
         except Exception as exc:
@@ -159,7 +165,7 @@ async def _process_twitch_notification(
     db: AsyncSession,
     twitch_eventsub_message_timestamp: str,
     body: bytes,
-) -> None:
+) -> Stream | None:
     payload = json.loads(body)
     event = TwitchEventSubClient.parse_event(
         {
@@ -249,6 +255,8 @@ async def _process_twitch_notification(
                 stream_id=str(stream.id),
                 error_type=type(exc).__name__,
             )
+
+    return stream
 
 
 
