@@ -3,7 +3,7 @@ FROM python:3.11-slim AS build-deps
 WORKDIR /build
 
 # Compilers and headers are only needed when pip builds a wheel.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && apt-get install -y --no-install-recommends \
     gcc libpq-dev \
     && rm -rf /var/lib/apt/lists/*
 
@@ -24,6 +24,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build-deps /install/ /usr/local/
+# Patch vulnerable packaging metadata inherited from the slim Python base image.
+RUN python -m pip install --no-cache-dir --upgrade 'wheel>=0.46.2' 'jaraco.context>=6.1.0'
 COPY . .
 
 RUN adduser --disabled-password --gecos '' appuser && chown -R appuser:appuser /app
