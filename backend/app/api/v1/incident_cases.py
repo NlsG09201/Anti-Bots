@@ -258,6 +258,7 @@ async def assign_case(
         result = await db.execute(select(User.id).where(
             User.id == body.assignee_id, User.tenant_id == current_user.tenant_id,
             User.is_active.is_(True),
+            User.role.in_([UserRole.ANALYST, UserRole.ADMIN, UserRole.SUPER_ADMIN]),
         ))
         if result.scalar_one_or_none() is None:
             raise HTTPException(status_code=404, detail="Assignee not found")
