@@ -26,6 +26,8 @@ from app.integrations.twitch.oauth import (
     twitch_credentials_valid,
 )
 from app.integrations.twitch.eventsub import TwitchEventSubClient
+from app.services.platform_connection_lifecycle import record_platform_connection, set_platform_connection_status
+from app.infrastructure.database.models import ConnectionStatus
 
 router = APIRouter(prefix="/integrations/twitch", tags=["Twitch Integration"])
 settings = get_settings()
@@ -424,7 +426,25 @@ async def twitch_callback(
 
     await db.flush()
 
-    await _ensure_stream_eventsub(stream, access_token)
+    eventsub_report = await _ensure_stream_eventsub(stream, access_token)
+    await record_platform_connection(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.TWITCH,
+        external_account_id=broadcaster_id,
+        account_display_name=user_info.get("display_name", login),
+        granted_scopes=token_data.get("scope") or [],
+        token_expires_at=datetime.fromisoformat(token_expires_at),
+        status=ConnectionStatus.CONNECTED,
+        metadata={
+            "eventsub_configured": bool(settings.twitch_eventsub_callback_url and settings.twitch_webhook_secret),
+            "eventsub_subscription_count": sum(
+                1 for item in eventsub_report.values()
+                if item.get("status") == "enabled"
+            ),
+        },
+    )
+    await db.commit()
 
     if stored.get("return_to") == "/dashboard/twitch-moderator":
         return _frontend_redirect(
@@ -506,6 +526,13 @@ async def disconnect_twitch_account(
     from app.services.platforms.oauth_revocation import disconnect_stream_account
 
     response = await disconnect_stream_account(stream)
+    await set_platform_connection_status(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.TWITCH,
+        external_account_id=stream.external_id,
+        status=ConnectionStatus.DISCONNECTED,
+    )
     await db.commit()
     return response
 
