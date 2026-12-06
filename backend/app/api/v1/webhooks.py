@@ -416,7 +416,11 @@ async def kick_webhook(
             delivery_id=event_id,
             event_type=event_type,
             raw_body=body,
-            tenant_id=streams[0].tenant_id if len(streams) == 1 else None,
+            tenant_id=(
+                streams[0].tenant_id
+                if streams and len({stream.tenant_id for stream in streams}) == 1
+                else None
+            ),
             stream_id=streams[0].id if len(streams) == 1 else None,
         )
         if not ledger_claimed:
