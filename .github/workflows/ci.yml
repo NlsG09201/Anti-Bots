@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening, phase3/connection-lifecycle-webhook-ledger-v2, phase4/production-resilience-security-observability, phase5/saas-commercialization]
+    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening, phase3/connection-lifecycle-webhook-ledger-v2, phase4/production-resilience-security-observability, phase5/saas-commercialization, phase6/threat-intelligence-detection-quality]
   pull_request:
-    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening, phase3/connection-lifecycle-webhook-ledger-v2, phase4/production-resilience-security-observability, phase5/saas-commercialization]
+    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening, phase3/connection-lifecycle-webhook-ledger-v2, phase4/production-resilience-security-observability, phase5/saas-commercialization, phase6/threat-intelligence-detection-quality]
 
 permissions:
   contents: write
@@ -57,7 +57,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          # Keep CI aligned with the Python 3.11 runtime used by backend/Dockerfile.
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/requirements*.txt
