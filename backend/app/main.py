@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1 import (
     auth,
+    saas,
     attacks,
     ai_insights,
     assistant,
@@ -415,6 +416,7 @@ async def reject_api_requests_while_database_unavailable(request: Request, call_
 
 
 app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(saas.router, prefix=API_PREFIX)
 app.include_router(mfa.router, prefix=API_PREFIX)
 app.include_router(twitch_integration.router, prefix=API_PREFIX)
 app.include_router(twitch_chat_bot.router, prefix=API_PREFIX)

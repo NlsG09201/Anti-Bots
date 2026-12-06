@@ -32,6 +32,7 @@ from app.infrastructure.database.models import (
     Platform,
     Stream,
     StreamEvent,
+    Tenant,
     UserRole,
     ViewerSession,
 )
@@ -60,6 +61,7 @@ from app.services.streams.helpers import (
     sync_stream_live_status,
 )
 from app.services.viewers.session import ViewerSessionService
+from app.services.saas.entitlements import enforce_channel_entitlement
 
 router = APIRouter(prefix="/streams", tags=["Streams"])
 settings = get_settings()
@@ -93,6 +95,16 @@ async def create_stream(
     )
     if existing:
         return _as_stream_response(existing, current_user)
+
+    tenant_result = await db.execute(
+        select(Tenant)
+        .where(Tenant.id == current_user.tenant_id, Tenant.is_active.is_(True))
+        .with_for_update()
+    )
+    tenant = tenant_result.scalar_one_or_none()
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    await enforce_channel_entitlement(db, current_user.tenant_id, tenant.settings)
 
     stream = Stream(
         tenant_id=current_user.tenant_id,
