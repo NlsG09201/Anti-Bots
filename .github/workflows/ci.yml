@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, feature/streaming-threat-defense, phase2/streaming-defense-hardening]
 
 permissions:
   contents: read
