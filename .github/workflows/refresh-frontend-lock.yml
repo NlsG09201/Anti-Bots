@@ -44,6 +44,7 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
       - name: Commit regenerated lockfile
+        working-directory: ..
         run: |
           if git diff --quiet -- frontend/package-lock.json; then
             echo "Lockfile already current; no commit needed."
