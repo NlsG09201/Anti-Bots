@@ -1,6 +1,6 @@
 """Durable idempotency ledger for verified provider webhook deliveries."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 from uuid import UUID
 
@@ -45,8 +45,14 @@ async def claim_webhook_delivery(
     if existing is not None:
         if existing.payload_sha256 != digest or existing.event_type != event_type:
             raise ValueError("provider_delivery_id_payload_mismatch")
-        if existing.status in _FINAL_STATES or existing.status == WebhookDeliveryStatus.PROCESSING.value:
+        if existing.status in _FINAL_STATES:
             return existing, False
+        if existing.status == WebhookDeliveryStatus.PROCESSING.value:
+            updated_at = existing.updated_at
+            if updated_at is not None and updated_at.tzinfo is None:
+                updated_at = updated_at.replace(tzinfo=timezone.utc)
+            if updated_at is not None and datetime.now(timezone.utc) - updated_at < timedelta(minutes=5):
+                return existing, False
         existing.status = WebhookDeliveryStatus.PROCESSING.value
         existing.attempts += 1
         existing.last_error_code = None
