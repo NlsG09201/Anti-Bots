@@ -1,0 +1,98 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: streamshield
+      POSTGRES_USER: streamshield
+      POSTGRES_PASSWORD: streamshield_secure_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U streamshield -d streamshield"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "redis_secure_password"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "redis_secure_password", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      APP_NAME: StreamShield
+      APP_ENV: development
+      APP_DEBUG: "false"
+      APP_SECRET_KEY: local-development-secret-key-change-in-production
+      APP_FRONTEND_URL: http://localhost:3000
+      APP_CORS_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+      JWT_SECRET_KEY: local-development-jwt-secret-key-change-me
+      AES_ENCRYPTION_KEY: local-development-aes-key-32bytes!!
+      DATABASE_URL: postgresql+asyncpg://streamshield:streamshield_secure_password@postgres:5432/streamshield
+      DATABASE_AUTH_MODE: password
+      REDIS_URL: redis://:redis_secure_password@redis:6379/0
+      REDIS_AUTH_MODE: password
+      CELERY_RESULT_BACKEND: redis://:redis_secure_password@redis:6379/1
+      PLATFORM_MONITOR_ENABLED: "false"
+      PLATFORM_MONITOR_RUN_IN_API: "false"
+      EVENT_QUEUE_ENABLED: "true"
+      EVENT_QUEUE_WORKER_IN_API: "true"
+      LIVE_INTEL_ENABLED: "false"
+      VIEWER_FLOW_ENABLED: "false"
+      WEKA_J48_ENABLED: "false"
+      WEKA_PYTHON_ENABLED: "false"
+      TWITCH_INSIGHTS_ENABLED: "false"
+      AI_ENABLED: "false"
+      OPENAI_CHAT_ANALYSIS_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: runtime
+      args:
+        API_PROXY_TARGET: http://api:8000
+        NEXT_PUBLIC_API_URL: ""
+        NEXT_PUBLIC_API_DIRECT_URL: http://localhost:8000
+        NEXT_PUBLIC_WS_URL: ws://localhost:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  postgres_data:
+  redis_data:

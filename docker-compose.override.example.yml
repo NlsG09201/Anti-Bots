@@ -1,0 +1,13 @@
+services:
+  api:
+    environment:
+      OPENAI_API_KEY: ""
+      TWITCH_CLIENT_ID: ""
+      TWITCH_CLIENT_SECRET: ""
+      TWITCH_REDIRECT_URI: http://localhost:8000/api/v1/integrations/twitch/callback
+      KICK_CLIENT_ID: ""
+      KICK_CLIENT_SECRET: ""
+      KICK_REDIRECT_URI: http://localhost:8000/api/v1/integrations/kick/callback
+      YOUTUBE_CLIENT_ID: ""
+      YOUTUBE_CLIENT_SECRET: ""
+      YOUTUBE_REDIRECT_URI: http://localhost:8000/api/v1/integrations/youtube/callback
