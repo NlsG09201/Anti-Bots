@@ -62,10 +62,21 @@ Spamhaus DROP feeds with attribution and expiry, Twitch/Kick event correlation, 
 baseline using the median, tenant-scoped incidents and alerts, timeout/ban through official APIs.
 Main does not contain it. Its code was not reviewed in this phase.
 
-## 7. Proposed plan
+## 7. Decisions (owner, 2026-12-06)
 
-1. Decide the deployment target for the API (see questions below). Everything in phases 3, 6 and 8
-   depends on it.
+- **API hosting: slim API for Vercel.** Split a lightweight ingest/read API for Vercel Functions
+  (no scikit-learn/scipy/pandas/Weka/Celery in its bundle) plus Vercel Cron for scheduled work;
+  heavy ML scoring and long-running workers must run outside Vercel functions (external queue or
+  worker) and are called asynchronously. Consequence: finding A and B are fixed by this split, not
+  by shrinking the current monolith.
+- **Data stores: keep MongoDB for high-volume events.** Entities, audit, billing and tenancy go to
+  Neon PostgreSQL with Alembic. Mongo remains required for event data, so `MONGODB_URI` becomes a
+  documented production dependency and tenant scoping must be enforced in every Mongo query.
+
+## 8. Proposed plan
+
+1. Phase 2 (independent of hosting): detection tests and hardening using synthetic data, including
+   false-positive cases. Review and rebase PR #33 first.
 2. Phase 2: adapt PR #33 detectors, add viewbot / follow-bot / spam / raid / link tests with
    synthetic data and false-positive cases.
 3. Phase 3: connection-status model with the seven required states; webhook delivery table with
@@ -75,7 +86,7 @@ Main does not contain it. Its code was not reviewed in this phase.
    gates features; billing stays disabled until provider credentials exist.
 6. Phase 8: real Alembic baseline, CI gates, deployment checks.
 
-## 8. Blockers
+## 9. Blockers
 
 - **No push access.** The Claude GitHub App is not installed on `NlsG09201/Anti-Bots`, so nothing can
   be pushed, opened as a PR, or deployed from this session. Work is committed locally only.
