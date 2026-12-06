@@ -118,6 +118,10 @@ async def test_platform_sync_uses_youtube_live_video_id_and_lists_chatters(
     class FakeYouTubeClient:
         requested_video_id = None
 
+        async def get_video_statistics(self, video_id):
+            assert video_id == "old-video-id"
+            return {"is_live": False, "concurrent_viewers": 0}
+
         async def search_live_by_channel(self, channel):
             assert channel == "youtubehandle"
             return {
@@ -209,7 +213,15 @@ async def test_screening_does_not_flag_review_classification_as_confirmed_bot(
     class DummyInsightsDb:
         size = 0
 
-    async def fake_analyze(self, channel, usernames, *, tbi_verdicts=None, platform="twitch"):
+    async def fake_analyze(
+        self,
+        channel,
+        usernames,
+        *,
+        tbi_verdicts=None,
+        registry_verdicts=None,
+        platform="twitch",
+    ):
         return {
             username.lower(): {
                 "classification": "review",
