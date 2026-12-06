@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.core.exceptions import NotFoundError, ValidationError
 from app.core.logging import get_logger
 from app.infrastructure.database.models import Platform, Stream
+from app.services.saas.entitlements import enforce_new_channel_entitlement
 from app.infrastructure.repositories.stream_repository import StreamRepository
 from app.integrations.twitch.helix import TwitchHelixClient
 from app.services.streams.helpers import sync_stream_live_status
@@ -52,6 +53,7 @@ class StreamWatchService:
             stream.settings = updated
             stream.channel_name = login
         else:
+            await enforce_new_channel_entitlement(self.session, tenant_id)
             stream = Stream(
                 tenant_id=tenant_id,
                 owner_id=owner_id,
@@ -93,6 +95,7 @@ class StreamWatchService:
             stream.settings = updated
             stream.channel_name = display_name
         else:
+            await enforce_new_channel_entitlement(self.session, tenant_id)
             stream = Stream(
                 tenant_id=tenant_id,
                 owner_id=owner_id,
