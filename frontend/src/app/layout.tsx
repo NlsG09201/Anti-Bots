@@ -3,8 +3,8 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Anti-Bots AI | Seguridad para directos",
-  description: "Detecta actividad sospechosa y revisa alertas de moderación en tus canales en vivo.",
+  title: "StreamShield | Centro de seguridad en vivo",
+  description: "Protege tus comunidades en directo con detección de actividad sospechosa, inteligencia de amenazas y gestión de incidentes.",
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "any" },
