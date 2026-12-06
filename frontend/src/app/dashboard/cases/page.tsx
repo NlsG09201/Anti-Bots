@@ -73,7 +73,7 @@ export default function IncidentCasesPage() {
   });
   const usersQuery = useQuery({
     queryKey: ["incident-case-users"],
-    queryFn: () => api.users.list(token!),
+    queryFn: () => api.cases.assignees(token!),
     enabled: !!token && !!selectedId,
   });
   const detailQuery = useQuery({
@@ -274,7 +274,7 @@ export default function IncidentCasesPage() {
                   <label className="block text-xs text-cyber-muted">Analista asignado
                     <select value={assigneeId || selected.assignee_id || "unassigned"} onChange={(event) => setAssigneeId(event.target.value)} className="mt-1.5 w-full rounded-lg border border-cyber-border bg-cyber-bg px-3 py-2 text-sm text-cyber-text">
                       <option value="unassigned">Sin asignar</option>
-                      {(usersQuery.data ?? []).filter((user) => user.is_active).map((user) => <option key={user.id} value={user.id}>{user.username || user.email} · {user.role}</option>)}
+                      {(usersQuery.data?.users ?? []).map((user) => <option key={user.id} value={user.id}>{user.username || user.email} · {user.role}</option>)}
                     </select>
                   </label>
                   <label className="block text-xs text-cyber-muted">Cola de trabajo
