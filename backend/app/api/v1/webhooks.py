@@ -2,25 +2,29 @@ from datetime import datetime, timezone
 import json
 import re
 
-from fastapi import APIRouter, Depends, Header, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 import base64
 import time
 import httpx
 from sqlalchemy.exc import IntegrityError
 
+from app.api.dependencies import CurrentUser
 from app.api.v1.schemas import EventIngest
 from app.core.config import get_settings
 from app.core.logging import get_logger
 from app.events.bus import get_event_bus, ingest_event
 from app.events.schemas import PipelineEvent
 from app.integrations.twitch.eventsub import TwitchEventSubClient
-from app.infrastructure.cache.redis_client import RedisCache, redis_cache_is_configured
-from app.infrastructure.database.models import KickWebhookEvent, Platform, Stream
+from app.infrastructure.database.models import KickWebhookEvent, Platform, Stream, WebhookDelivery
+from app.services.webhook_delivery_ledger import (
+    claim_webhook_delivery,
+    finish_webhook_delivery,
+)
 from app.infrastructure.database.session import get_db
 from app.integrations.kick.oauth import KICK_WEBHOOK_EVENTS
 
@@ -110,40 +114,42 @@ async def twitch_webhook(
         return {"challenge": data["challenge"]}
 
     if twitch_eventsub_message_type == "notification":
-        if settings.is_production and not redis_cache_is_configured():
-            logger.error("twitch_webhook_idempotency_unavailable")
-            return Response(status_code=503)
-        cache = RedisCache()
-        dedupe_key = "twitch:eventsub:" + twitch_eventsub_message_id
+        receipt = None
         try:
-            # Keep the claim beyond the whole signature timestamp acceptance
-            # window so a valid captured delivery cannot become processable again.
-            claimed = await cache.set_if_absent(
-                dedupe_key,
-                "processing",
-                ttl=_TWITCH_IDEMPOTENCY_PROCESSING_TTL_SECONDS,
-            )
-            if not claimed:
-                state = await cache.get(dedupe_key)
-                if state == "completed":
-                    return Response(status_code=204)
-                return Response(status_code=503)
-            await _process_twitch_notification(
-                request,
+            receipt, receipt_claimed = await claim_webhook_delivery(
                 db,
-                twitch_eventsub_message_timestamp,
-                body,
+                platform=Platform.TWITCH,
+                delivery_id=twitch_eventsub_message_id,
+                event_type=request.headers.get("Twitch-Eventsub-Subscription-Type", "unknown"),
+                raw_body=body,
             )
-            await cache.set(dedupe_key, "completed", ttl=86400)
-        except Exception as exc:
+            if not receipt_claimed:
+                return Response(status_code=204)
             try:
-                await cache.delete(dedupe_key)
-            except Exception as cleanup_exc:
-                logger.error(
-                    "twitch_webhook_dedupe_cleanup_failed",
-                    message_id=twitch_eventsub_message_id,
-                    error_type=type(cleanup_exc).__name__,
+                resolved_stream = await _process_twitch_notification(
+                    request,
+                    db,
+                    twitch_eventsub_message_timestamp,
+                    body,
                 )
+            except Exception as processing_exc:
+                await finish_webhook_delivery(
+                    db,
+                    receipt.id,
+                    succeeded=False,
+                    error_code=type(processing_exc).__name__,
+                )
+                raise
+            await finish_webhook_delivery(
+                db,
+                receipt.id,
+                succeeded=True,
+                tenant_id=resolved_stream.tenant_id if resolved_stream else None,
+                stream_id=resolved_stream.id if resolved_stream else None,
+            )
+        except ValueError:
+            return Response(status_code=409)
+        except Exception as exc:
             logger.error(
                 "twitch_webhook_processing_failed",
                 message_id=twitch_eventsub_message_id,
@@ -159,7 +165,7 @@ async def _process_twitch_notification(
     db: AsyncSession,
     twitch_eventsub_message_timestamp: str,
     body: bytes,
-) -> None:
+) -> Stream | None:
     payload = json.loads(body)
     event = TwitchEventSubClient.parse_event(
         {
@@ -249,6 +255,8 @@ async def _process_twitch_notification(
                 stream_id=str(stream.id),
                 error_type=type(exc).__name__,
             )
+
+    return stream
 
 
 
@@ -348,6 +356,30 @@ async def kick_webhook(
         return Response(status_code=503)
 
     if event_type not in KICK_EVENT_TYPES or event_version != "1":
+        try:
+            receipt, claimed = await claim_webhook_delivery(
+                db,
+                platform=Platform.KICK,
+                delivery_id=event_id,
+                event_type=event_type,
+                raw_body=body,
+            )
+            if claimed and receipt is not None:
+                await finish_webhook_delivery(
+                    db,
+                    receipt.id,
+                    succeeded=False,
+                    ignored=True,
+                )
+        except ValueError:
+            return Response(status_code=409)
+        except Exception as exc:
+            logger.error(
+                "kick_webhook_receipt_failed",
+                event_id=event_id,
+                error_type=type(exc).__name__,
+            )
+            return Response(status_code=503)
         logger.warning(
             "kick_webhook_unsupported_event",
             event_id=event_id,
@@ -378,6 +410,21 @@ async def kick_webhook(
             )
         )
         streams = list(result.scalars().all())
+        ledger_receipt, ledger_claimed = await claim_webhook_delivery(
+            db,
+            platform=Platform.KICK,
+            delivery_id=event_id,
+            event_type=event_type,
+            raw_body=body,
+            tenant_id=(
+                streams[0].tenant_id
+                if streams and len({stream.tenant_id for stream in streams}) == 1
+                else None
+            ),
+            stream_id=streams[0].id if len(streams) == 1 else None,
+        )
+        if not ledger_claimed:
+            return Response(status_code=204)
         pending_events = []
         if not streams:
             db.add(
@@ -440,6 +487,12 @@ async def kick_webhook(
             if not pending_events:
                 return Response(status_code=204)
         if not pending_events:
+            await finish_webhook_delivery(
+                db,
+                ledger_receipt.id,
+                succeeded=False,
+                ignored=True,
+            )
             logger.info("kick_webhook_untracked_broadcaster", event_id=event_id, event_type=event_type)
             return Response(status_code=204)
 
@@ -457,6 +510,7 @@ async def kick_webhook(
                     event_type=event_type,
                     stream_id=str(stored.stream_id),
                 )
+        await finish_webhook_delivery(db, ledger_receipt.id, succeeded=True)
         logger.info(
             "kick_webhook_accepted",
             event_id=event_id,
@@ -465,6 +519,16 @@ async def kick_webhook(
         )
     except Exception as exc:
         await db.rollback()
+        if "ledger_receipt" in locals() and ledger_receipt is not None:
+            try:
+                await finish_webhook_delivery(
+                    db,
+                    ledger_receipt.id,
+                    succeeded=False,
+                    error_code=type(exc).__name__,
+                )
+            except Exception:
+                await db.rollback()
         logger.error("kick_webhook_persist_failed", event_id=event_id, error_type=type(exc).__name__)
         return Response(status_code=503)
 
@@ -493,3 +557,44 @@ async def legacy_kick_webhook(
         event_version=event_version,
         subscription_id=subscription_id,
     )
+
+
+@router.get("/deliveries")
+async def list_webhook_deliveries(
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+    limit: int = Query(50, ge=1, le=200),
+    platform: Platform | None = Query(None),
+):
+    """Return only the authenticated tenant's webhook receipt metadata."""
+    filters = [WebhookDelivery.tenant_id == current_user.tenant_id]
+    if platform is not None:
+        filters.append(WebhookDelivery.platform == platform)
+
+    total = await db.scalar(
+        select(func.count(WebhookDelivery.id)).where(*filters)
+    )
+    rows = await db.scalars(
+        select(WebhookDelivery)
+        .where(*filters)
+        .order_by(WebhookDelivery.received_at.desc())
+        .limit(limit)
+    )
+    return {
+        "total": int(total or 0),
+        "items": [
+            {
+                "id": str(item.id),
+                "platform": item.platform.value,
+                "delivery_id": item.delivery_id,
+                "event_type": item.event_type,
+                "status": item.status,
+                "attempts": item.attempts,
+                "received_at": item.received_at.isoformat() if item.received_at else None,
+                "processed_at": item.processed_at.isoformat() if item.processed_at else None,
+                "next_retry_at": item.next_retry_at.isoformat() if item.next_retry_at else None,
+                "last_error_code": item.last_error_code,
+            }
+            for item in rows.all()
+        ],
+    }

@@ -1269,6 +1269,24 @@ export const api = {
       );
     },
   },
+  webhooks: {
+    deliveries: (token: ApiAuthToken, limit = 10) =>
+      request<{
+        total: number;
+        items: {
+          id: string;
+          platform: string;
+          delivery_id: string;
+          event_type: string;
+          status: string;
+          attempts: number;
+          received_at: string | null;
+          processed_at: string | null;
+          next_retry_at: string | null;
+          last_error_code: string | null;
+        }[];
+      }>(`/api/v1/webhooks/deliveries?limit=${encodeURIComponent(String(limit))}`, {}, token),
+  },
   twitch: {
     chatBotSettings: (token: ApiAuthToken, streamId: string) =>
       request<TwitchChatBotSettings>(`/api/v1/twitch/chat-bot/${streamId}`, {}, token),
@@ -1314,6 +1332,11 @@ export const api = {
           external_id: string;
           is_live: boolean;
           has_oauth: boolean;
+          connection_status?: string;
+          connection_last_checked_at?: string | null;
+          connection_error_code?: string | null;
+          granted_scopes?: string[];
+          token_expires_at?: string | null;
           can_disconnect: boolean;
           chat_events_ready: boolean;
           eventsub_subscriptions: Record<string, { status: string; message?: string }>;
@@ -1362,6 +1385,11 @@ export const api = {
           external_id: string;
           is_live: boolean;
           has_oauth: boolean;
+          connection_status?: string;
+          connection_last_checked_at?: string | null;
+          connection_error_code?: string | null;
+          granted_scopes?: string[];
+          token_expires_at?: string | null;
           can_disconnect: boolean;
         }[];
       }>("/api/v1/integrations/kick/status", {}, token),
@@ -1412,6 +1440,11 @@ export const api = {
           external_id: string;
           is_live: boolean;
           has_oauth: boolean;
+          connection_status?: string;
+          connection_last_checked_at?: string | null;
+          connection_error_code?: string | null;
+          granted_scopes?: string[];
+          token_expires_at?: string | null;
           can_disconnect: boolean;
         }[];
       }>("/api/v1/integrations/youtube/status", {}, token),

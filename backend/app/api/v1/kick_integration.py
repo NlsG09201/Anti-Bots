@@ -21,7 +21,9 @@ from app.core.exceptions import AuthorizationError, NotFoundError, ValidationErr
 from app.core.logging import get_logger
 from app.core.security import encrypt_value
 from app.infrastructure.cache.redis_client import RedisCache
-from app.infrastructure.database.models import AuditLog, KickWebhookEvent, Platform, Stream, UserRole
+from app.infrastructure.database.models import AuditLog, KickWebhookEvent, Platform, PlatformConnection, Stream, UserRole
+from app.infrastructure.database.models import ConnectionStatus
+from app.services.platform_connection_lifecycle import record_platform_connection, set_platform_connection_status
 from app.infrastructure.database.session import get_db
 from app.infrastructure.repositories.stream_repository import StreamRepository
 from app.integrations.kick.constants import resolve_kick_redirect_uri
@@ -292,6 +294,28 @@ async def kick_callback(
             error_type=type(exc).__name__,
             status_code=getattr(getattr(exc, "response", None), "status_code", None),
         )
+    expires_at = datetime.fromisoformat(meta["oauth_access_expires_at"])
+    await record_platform_connection(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.KICK,
+        external_account_id=user_id,
+        account_display_name=slug,
+        granted_scopes=token_data.get("scope") or [],
+        token_expires_at=expires_at,
+        status=(
+            ConnectionStatus.CONNECTED
+            if meta.get("kick_webhook_subscriptions_verified")
+            and not meta.get("kick_webhook_subscription_error")
+            else ConnectionStatus.DEGRADED
+        ),
+        error_code=meta.get("kick_webhook_subscription_error"),
+        metadata={
+            "webhook_subscriptions_verified": bool(meta.get("kick_webhook_subscriptions_verified")),
+            "webhook_subscription_count": len(meta.get("kick_webhook_subscriptions") or []),
+        },
+    )
+    await db.commit()
     if upgrade_id:
         return _frontend_redirect("/dashboard/channels?kick=connected")
     return _frontend_redirect("/dashboard/settings?kick=connected")
@@ -306,6 +330,15 @@ async def kick_status(current_user: CurrentUser, db: AsyncSession = Depends(get_
         )
     )
     streams = result.scalars().all()
+    connection_rows = (
+        await db.scalars(
+            select(PlatformConnection).where(
+                PlatformConnection.tenant_id == current_user.tenant_id,
+                PlatformConnection.platform == Platform.KICK,
+            )
+        )
+    ).all()
+    connections_by_account = {row.external_account_id: row for row in connection_rows}
     stream_ids = [s.id for s in streams]
     delivery_counts: dict[str, dict[str, int]] = {}
     latest_delivery: dict[str, KickWebhookEvent] = {}
@@ -340,6 +373,35 @@ async def kick_status(current_user: CurrentUser, db: AsyncSession = Depends(get_
                 "external_id": s.external_id,
                 "is_live": s.is_live,
                 "has_oauth": bool(s.oauth_token_encrypted),
+                "connection_status": (
+                    connections_by_account[s.external_id].status
+                    if s.external_id in connections_by_account
+                    else (
+                        ConnectionStatus.CONNECTED.value
+                        if s.oauth_token_encrypted
+                        else ConnectionStatus.NOT_CONFIGURED.value
+                    )
+                ),
+                "connection_last_checked_at": (
+                    connections_by_account[s.external_id].last_checked_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].last_checked_at
+                    else None
+                ),
+                "connection_error_code": (
+                    connections_by_account[s.external_id].last_error_code
+                    if s.external_id in connections_by_account else None
+                ),
+                "granted_scopes": (
+                    connections_by_account[s.external_id].granted_scopes
+                    if s.external_id in connections_by_account else []
+                ),
+                "token_expires_at": (
+                    connections_by_account[s.external_id].token_expires_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].token_expires_at
+                    else None
+                ),
                 "webhook_subscriptions": (s.settings or {}).get("kick_webhook_subscriptions", []),
                 "webhook_subscriptions_verified": (s.settings or {}).get("kick_webhook_subscriptions_verified", False),
                 "webhook_last_checked_at": (s.settings or {}).get("kick_webhook_subscriptions_checked_at"),
@@ -568,6 +630,13 @@ async def disconnect_kick_account(
     response = await disconnect_stream_account(
         stream,
         unsubscribe_kick_webhooks=shared_stream is None,
+    )
+    await set_platform_connection_status(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.KICK,
+        external_account_id=stream.external_id,
+        status=ConnectionStatus.DISCONNECTED,
     )
     response["shared_broadcaster_subscription_kept"] = shared_stream is not None
     await db.execute(

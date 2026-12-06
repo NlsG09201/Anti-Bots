@@ -20,8 +20,9 @@ from app.core.exceptions import AuthorizationError, NotFoundError, ValidationErr
 from app.core.logging import get_logger
 from app.core.security import encrypt_value
 from app.infrastructure.cache.redis_client import RedisCache
-from app.infrastructure.database.models import Platform, Stream, UserRole
+from app.infrastructure.database.models import Platform, Stream, UserRole, ConnectionStatus, PlatformConnection
 from app.infrastructure.database.session import get_db
+from app.services.platform_connection_lifecycle import record_platform_connection, set_platform_connection_status
 from app.infrastructure.repositories.stream_repository import StreamRepository
 from app.integrations.youtube.constants import resolve_youtube_redirect_uri
 from app.integrations.youtube.oauth import YouTubeOAuth, youtube_credentials_valid
@@ -196,6 +197,18 @@ async def youtube_callback(
         db.add(stream)
 
     await db.commit()
+    expires_at = datetime.fromisoformat(meta["oauth_access_expires_at"])
+    await record_platform_connection(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.YOUTUBE,
+        external_account_id=channel_id,
+        account_display_name=title,
+        granted_scopes=token_data.get("scope") or [],
+        token_expires_at=expires_at,
+        status=ConnectionStatus.CONNECTED,
+    )
+    await db.commit()
     if upgrade_id:
         return _frontend_redirect(f"/dashboard/viewers?stream={upgrade_id}&youtube=connected")
     return _frontend_redirect("/dashboard/settings?youtube=connected")
@@ -210,6 +223,15 @@ async def youtube_status(current_user: CurrentUser, db: AsyncSession = Depends(g
         )
     )
     streams = result.scalars().all()
+    connection_rows = (
+        await db.scalars(
+            select(PlatformConnection).where(
+                PlatformConnection.tenant_id == current_user.tenant_id,
+                PlatformConnection.platform == Platform.YOUTUBE,
+            )
+        )
+    ).all()
+    connections_by_account = {row.external_account_id: row for row in connection_rows}
     return {
         "connected": any(s.oauth_token_encrypted for s in streams),
         "configured": youtube_credentials_valid(),
@@ -222,6 +244,35 @@ async def youtube_status(current_user: CurrentUser, db: AsyncSession = Depends(g
                 "external_id": s.external_id,
                 "is_live": s.is_live,
                 "has_oauth": bool(s.oauth_token_encrypted),
+                "connection_status": (
+                    connections_by_account[s.external_id].status
+                    if s.external_id in connections_by_account
+                    else (
+                        ConnectionStatus.CONNECTED.value
+                        if s.oauth_token_encrypted
+                        else ConnectionStatus.NOT_CONFIGURED.value
+                    )
+                ),
+                "connection_last_checked_at": (
+                    connections_by_account[s.external_id].last_checked_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].last_checked_at
+                    else None
+                ),
+                "connection_error_code": (
+                    connections_by_account[s.external_id].last_error_code
+                    if s.external_id in connections_by_account else None
+                ),
+                "granted_scopes": (
+                    connections_by_account[s.external_id].granted_scopes
+                    if s.external_id in connections_by_account else []
+                ),
+                "token_expires_at": (
+                    connections_by_account[s.external_id].token_expires_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].token_expires_at
+                    else None
+                ),
                 "can_disconnect": s.owner_id == current_user.id or current_user.role in (
                     UserRole.ADMIN,
                     UserRole.SUPER_ADMIN,
@@ -257,6 +308,13 @@ async def disconnect_youtube_account(
     from app.services.platforms.oauth_revocation import disconnect_stream_account
 
     response = await disconnect_stream_account(stream)
+    await set_platform_connection_status(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.YOUTUBE,
+        external_account_id=stream.external_id,
+        status=ConnectionStatus.DISCONNECTED,
+    )
     await db.commit()
     return response
 

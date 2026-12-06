@@ -17,7 +17,7 @@ from app.core.logging import get_logger
 from app.api.oauth_errors import oauth_exchange_public_message
 from app.core.security import encrypt_value
 from app.infrastructure.cache.redis_client import RedisCache
-from app.infrastructure.database.models import Platform, Stream, UserRole
+from app.infrastructure.database.models import Platform, PlatformConnection, Stream, UserRole
 from app.infrastructure.database.session import get_db
 from app.infrastructure.repositories.stream_repository import StreamRepository
 from app.integrations.twitch.oauth import (
@@ -26,6 +26,8 @@ from app.integrations.twitch.oauth import (
     twitch_credentials_valid,
 )
 from app.integrations.twitch.eventsub import TwitchEventSubClient
+from app.services.platform_connection_lifecycle import record_platform_connection, set_platform_connection_status
+from app.infrastructure.database.models import ConnectionStatus
 
 router = APIRouter(prefix="/integrations/twitch", tags=["Twitch Integration"])
 settings = get_settings()
@@ -424,7 +426,31 @@ async def twitch_callback(
 
     await db.flush()
 
-    await _ensure_stream_eventsub(stream, access_token)
+    eventsub_report = await _ensure_stream_eventsub(stream, access_token)
+    await record_platform_connection(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.TWITCH,
+        external_account_id=broadcaster_id,
+        account_display_name=user_info.get("display_name", login),
+        granted_scopes=token_data.get("scope") or [],
+        token_expires_at=datetime.fromisoformat(token_expires_at),
+        status=(
+            ConnectionStatus.CONNECTED
+            if eventsub_report and all(
+                item.get("status") == "enabled" for item in eventsub_report.values()
+            )
+            else ConnectionStatus.DEGRADED
+        ),
+        metadata={
+            "eventsub_configured": bool(settings.twitch_eventsub_callback_url and settings.twitch_webhook_secret),
+            "eventsub_subscription_count": sum(
+                1 for item in eventsub_report.values()
+                if item.get("status") == "enabled"
+            ),
+        },
+    )
+    await db.commit()
 
     if stored.get("return_to") == "/dashboard/twitch-moderator":
         return _frontend_redirect(
@@ -451,6 +477,15 @@ async def twitch_status(
         )
     )
     streams = result.scalars().all()
+    connection_rows = (
+        await db.scalars(
+            select(PlatformConnection).where(
+                PlatformConnection.tenant_id == current_user.tenant_id,
+                PlatformConnection.platform == Platform.TWITCH,
+            )
+        )
+    ).all()
+    connections_by_account = {row.external_account_id: row for row in connection_rows}
     return {
         "connected": any(s.oauth_token_encrypted for s in streams),
         "configured": twitch_credentials_valid(),
@@ -463,6 +498,35 @@ async def twitch_status(
                 "external_id": s.external_id,
                 "is_live": s.is_live,
                 "has_oauth": bool(s.oauth_token_encrypted),
+                "connection_status": (
+                    connections_by_account[s.external_id].status
+                    if s.external_id in connections_by_account
+                    else (
+                        ConnectionStatus.CONNECTED.value
+                        if s.oauth_token_encrypted
+                        else ConnectionStatus.NOT_CONFIGURED.value
+                    )
+                ),
+                "connection_last_checked_at": (
+                    connections_by_account[s.external_id].last_checked_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].last_checked_at
+                    else None
+                ),
+                "connection_error_code": (
+                    connections_by_account[s.external_id].last_error_code
+                    if s.external_id in connections_by_account else None
+                ),
+                "granted_scopes": (
+                    connections_by_account[s.external_id].granted_scopes
+                    if s.external_id in connections_by_account else []
+                ),
+                "token_expires_at": (
+                    connections_by_account[s.external_id].token_expires_at.isoformat()
+                    if s.external_id in connections_by_account
+                    and connections_by_account[s.external_id].token_expires_at
+                    else None
+                ),
                 "can_disconnect": s.owner_id == current_user.id or current_user.role in (
                     UserRole.ADMIN,
                     UserRole.SUPER_ADMIN,
@@ -506,6 +570,13 @@ async def disconnect_twitch_account(
     from app.services.platforms.oauth_revocation import disconnect_stream_account
 
     response = await disconnect_stream_account(stream)
+    await set_platform_connection_status(
+        db,
+        tenant_id=stream.tenant_id,
+        platform=Platform.TWITCH,
+        external_account_id=stream.external_id,
+        status=ConnectionStatus.DISCONNECTED,
+    )
     await db.commit()
     return response
 

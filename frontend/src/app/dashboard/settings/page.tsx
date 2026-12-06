@@ -9,6 +9,33 @@ import { PlatformBadge } from "@/components/PlatformBadge";
 import { api } from "@/lib/api";
 import { useApiToken, useAuthStore } from "@/stores/authStore";
 
+const CONNECTION_STATUS_LABELS: Record<string, string> = {
+  not_configured: "No configurada",
+  pending_authorization: "Autorización pendiente",
+  connected: "Conectada",
+  degraded: "Degradada",
+  reauthorization_required: "Requiere reautorización",
+  disconnected: "Desconectada",
+  error: "Error",
+};
+
+function ConnectionStatusBadge({ status }: { status?: string }) {
+  const normalized = status || "not_configured";
+  const tone =
+    normalized === "connected"
+      ? "border-cyber-accent/40 text-cyber-accent bg-cyber-accent/10"
+      : normalized === "degraded" || normalized === "pending_authorization"
+        ? "border-cyber-warning/40 text-cyber-warning bg-cyber-warning/10"
+        : normalized === "error" || normalized === "reauthorization_required"
+          ? "border-red-400/40 text-red-300 bg-red-400/10"
+          : "border-cyber-border text-cyber-muted bg-cyber-bg";
+  return (
+    <span className={`inline-flex rounded border px-2 py-1 text-[10px] font-medium ${tone}`}>
+      {CONNECTION_STATUS_LABELS[normalized] || "Estado desconocido"}
+    </span>
+  );
+}
+
 function SettingsContent() {
   const searchParams = useSearchParams();
   const accessToken = useApiToken();
@@ -95,6 +122,12 @@ function SettingsContent() {
   const { data: kickStatus } = useQuery({
     queryKey: ["kick-status"],
     queryFn: () => api.kick.status(token),
+    enabled: !!token,
+  });
+
+  const { data: webhookDeliveries } = useQuery({
+    queryKey: ["webhook-deliveries"],
+    queryFn: () => api.webhooks.deliveries(token, 10),
     enabled: !!token,
   });
 
@@ -330,7 +363,15 @@ function SettingsContent() {
                 className="flex flex-wrap items-center justify-between gap-3 p-3 bg-cyber-bg rounded border border-cyber-border"
               >
                 <div>
-                  <span className="text-white font-medium">{ch.channel_name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-white font-medium">{ch.channel_name}</span>
+                    <ConnectionStatusBadge status={ch.connection_status} />
+                  </div>
+                  {ch.connection_error_code && (
+                    <p className="text-[11px] text-cyber-warning mt-1">
+                      Diagnóstico: {ch.connection_error_code}
+                    </p>
+                  )}
                   <p className={ch.chat_events_ready ? "text-cyber-accent text-xs" : "text-cyber-warning text-xs"}>
                     {ch.chat_events_ready
                       ? "EventSub chat activo · permisos listos"
@@ -431,7 +472,15 @@ function SettingsContent() {
                 className="flex flex-wrap items-center justify-between gap-3 p-3 bg-cyber-bg rounded border border-cyber-border"
               >
                 <div>
-                  <span className="text-white">{ch.channel_name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-white">{ch.channel_name}</span>
+                    <ConnectionStatusBadge status={ch.connection_status} />
+                  </div>
+                  {ch.connection_error_code && (
+                    <p className="text-[11px] text-cyber-warning mt-1">
+                      Diagnóstico: {ch.connection_error_code}
+                    </p>
+                  )}
                   <p className="text-xs text-cyber-muted">
                     {ch.is_live ? "LIVE" : "Offline"} · OAuth {ch.has_oauth ? "✓" : "—"}
                   </p>
@@ -470,6 +519,54 @@ function SettingsContent() {
           >
             {connectKick.isPending ? "Redirigiendo..." : "Conectar Kick"}
           </button>
+        )}
+      </section>
+
+      <section className="cyber-card space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-white">Historial de webhooks</h2>
+            <p className="text-xs text-cyber-muted">
+              Últimas entregas verificadas de las plataformas conectadas
+            </p>
+          </div>
+          <span className="text-xs text-cyber-muted">
+            {webhookDeliveries?.total ?? 0} registros
+          </span>
+        </div>
+        {webhookDeliveries?.items?.length ? (
+          <div className="space-y-2">
+            {webhookDeliveries.items.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded border border-cyber-border bg-cyber-bg p-3"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm text-white">
+                    {item.platform.toUpperCase()} · {item.event_type}
+                  </p>
+                  <p className="text-[11px] text-cyber-muted">
+                    {item.received_at ? new Date(item.received_at).toLocaleString("es-CO") : "Fecha no disponible"}
+                    {" · "}Intentos: {item.attempts}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="rounded border border-cyber-border px-2 py-1 text-[10px] text-cyber-info">
+                    {item.status}
+                  </span>
+                  {item.last_error_code && (
+                    <span className="text-[10px] text-cyber-warning">
+                      {item.last_error_code}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-xs text-cyber-muted">
+            Todavía no hay entregas asociadas a esta organización.
+          </p>
         )}
       </section>
 
@@ -523,7 +620,15 @@ function SettingsContent() {
                 className="flex flex-wrap items-center justify-between gap-3 p-3 bg-cyber-bg rounded border border-cyber-border"
               >
                 <div>
-                  <span className="text-white">{ch.channel_name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-white">{ch.channel_name}</span>
+                    <ConnectionStatusBadge status={ch.connection_status} />
+                  </div>
+                  {ch.connection_error_code && (
+                    <p className="text-[11px] text-cyber-warning mt-1">
+                      Diagnóstico: {ch.connection_error_code}
+                    </p>
+                  )}
                   <p className="text-xs text-cyber-muted">
                     {ch.is_live ? "LIVE" : "Offline"} · OAuth {ch.has_oauth ? "✓" : "—"}
                   </p>
