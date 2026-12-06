@@ -350,12 +350,35 @@ async def case_report(case_id: UUID, current_user: AnalystUser, db: AsyncSession
         ).order_by(AuditLog.created_at.asc())
     )).scalars().all()
     safe_events = []
+    customer_actions = {
+        "incident_case.created", "incident_case.state_changed",
+        "incident_case.note_added", "incident_case.evidence_added",
+    }
     for event in events:
+        if event.action not in customer_actions:
+            continue
         details = dict(event.details or {})
         if event.action == "incident_case.note_added" and not details.get("customer_visible", False):
             continue
-        if event.action == "incident_case.evidence_added":
-            details.pop("reference", None)
+        if event.action == "incident_case.state_changed":
+            details = {
+                "from_state": details.get("from_state"),
+                "to_state": details.get("to_state"),
+            }
+        elif event.action == "incident_case.evidence_added":
+            details = {
+                "source": details.get("source"),
+                "description": details.get("description"),
+                "observed_at": details.get("observed_at"),
+                "sha256": details.get("sha256"),
+            }
+        elif event.action == "incident_case.created":
+            details = {
+                "state": details.get("state"),
+                "platform": details.get("platform"),
+                "attack_count": details.get("attack_count"),
+                "alert_count": details.get("alert_count"),
+            }
         safe_events.append({
             "type": event.action, "created_at": event.created_at.isoformat(),
             "details": details,
