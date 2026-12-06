@@ -474,6 +474,7 @@ export interface IncidentCaseDetail extends IncidentCaseRow {
   correlation_id: string; attack_ids: string[]; alert_ids: string[];
   assignee_id?: string | null; queue?: string | null;
 }
+export interface IncidentCaseAssignee { id: string; username: string; email: string; role: string; }
 export interface IncidentCaseEvent {
   id: string; type: string; created_at: string; actor_id?: string | null;
   details: Record<string, unknown>;
@@ -481,6 +482,7 @@ export interface IncidentCaseEvent {
 
 export const api = {
   cases: {
+    assignees: (token: ApiAuthToken) => request<{ users: IncidentCaseAssignee[] }>("/api/v1/cases/directory/assignees", {}, token),
     list: (token: ApiAuthToken, state?: IncidentCaseState) =>
       request<{ count: number; cases: IncidentCaseRow[] }>(
         `/api/v1/cases${state ? `?state=${encodeURIComponent(state)}` : ""}`, {}, token),
