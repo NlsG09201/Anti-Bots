@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import io
 import ipaddress
+import math
 from datetime import datetime, timedelta, timezone
 from statistics import median
 from typing import Any
@@ -130,7 +131,7 @@ def _safe_ratio(value: Any) -> float:
         number = float(value or 0)
     except (TypeError, ValueError):
         return 0.0
-    if number != number:
+    if not math.isfinite(number):
         return 0.0
     return min(1.0, max(0.0, number))
 
@@ -138,8 +139,12 @@ def _safe_ratio(value: Any) -> float:
 def score_streaming_event(sample: dict[str, Any], known_bot_count: int = 0,
                           malicious_link_count: int = 0) -> dict[str, Any]:
     """Explainable 0-100 heuristic score; never labels a viewer from one weak signal."""
+    # Counts may come from external feeds or callers; malformed/negative values
+    # must never inflate or invert the risk score.
+    known_bot_count = _safe_int(known_bot_count)
+    malicious_link_count = _safe_int(malicious_link_count)
     score = 0.0
-    signals: list[dict[str, Any]] = []
+    signals: list[dict[str, Any]] =
     viewers = _safe_int(sample.get("viewer_count"))
     baseline = _safe_int(sample.get("viewer_baseline"))
     follows = _safe_int(sample.get("follows_last_minute"))
