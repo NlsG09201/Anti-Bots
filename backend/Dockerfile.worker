@@ -12,6 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --prefix=/install -r requirements.txt
+# Do not copy the build-time setuptools metadata into the runtime layer.
+RUN find /install -type d -name 'setuptools-*.dist-info' -prune -exec rm -rf {} +
 
 FROM python:3.11-slim AS runtime
 
