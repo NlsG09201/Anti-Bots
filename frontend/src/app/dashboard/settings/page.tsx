@@ -566,7 +566,15 @@ function SettingsContent() {
                 className="flex flex-wrap items-center justify-between gap-3 p-3 bg-cyber-bg rounded border border-cyber-border"
               >
                 <div>
-                  <span className="text-white">{ch.channel_name}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-white">{ch.channel_name}</span>
+                    <ConnectionStatusBadge status={ch.connection_status} />
+                  </div>
+                  {ch.connection_error_code && (
+                    <p className="text-[11px] text-cyber-warning mt-1">
+                      Diagnóstico: {ch.connection_error_code}
+                    </p>
+                  )}
                   <p className="text-xs text-cyber-muted">
                     {ch.is_live ? "LIVE" : "Offline"} · OAuth {ch.has_oauth ? "✓" : "—"}
                   </p>
