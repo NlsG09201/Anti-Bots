@@ -78,7 +78,8 @@ Acceptance:
 ## Release gates and known blockers
 
 - Phase 3 PR #39 and Phase 2 PR #35 are still open draft PRs; do not merge either as an implicit part of Phase 4.
-- CI run #503 had frontend and deployment-tools jobs successful; backend tests and both backend image builds succeeded, while the backend image vulnerability scan was still running at the time Phase 4 began. Re-check the run before release decisions.
+- CI run #503 completed with frontend and deployment-tools jobs successful. Backend dependency audit, import-graph lint, Python compilation, the full backend test step, and both backend image builds succeeded. The backend image vulnerability scan failed.
+- The scan reported a HIGH finding: `setuptools 70.3.0`, CVE-2025-47273 (fixed version reported by the scanner: 78.1.1). The image also contained OS-package findings; inspect the complete Trivy report and distinguish fixed, deferred and unfixed packages before selecting a base-image remediation. The attempted post-copy setuptools upgrade/metadata cleanup did not remove the scanner finding. Do not suppress the finding or claim the image is clean.
 - Vercel deployment checks were previously blocked by an account-level provider restriction. Do not claim a deployment or live integration test until provider checks and production health checks succeed.
 - The Alembic history has a missing/inconsistent baseline and a legacy schema conflict. Do not run production migrations. First reconcile the migration chain and validate it against a clean database and a restored schema copy.
 - No production secrets, OAuth credentials, webhook replay, production database writes, migration, merge or deployment are authorized by this phase plan.
@@ -90,7 +91,7 @@ Acceptance:
 3. Implement tenant isolation and auth/session fixes in small independently testable commits.
 4. Add bounded observability and recovery tests.
 5. Complete the moderation audit trail and operator runbook.
-6. Re-run the complete CI matrix, security scans and migration validation; only then request review for release.
+6. Resolve the backend image vulnerability scan with a verified base-image/package fix, then re-run the complete CI matrix, security scans and migration validation; only then request review for release.
 
 ## Definition of done
 
