@@ -74,7 +74,7 @@ async def claim_webhook_delivery(
     receipt = WebhookDelivery(
         platform=platform,
         delivery_id=delivery_id,
-        idempotency_key=delivery_id,
+        idempotency_key=hashlib.sha256(delivery_id.encode('utf-8')).hexdigest(),
         event_type=event_type,
         tenant_id=tenant_id,
         stream_id=stream_id,
