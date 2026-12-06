@@ -347,6 +347,30 @@ async def kick_webhook(
         return Response(status_code=503)
 
     if event_type not in KICK_EVENT_TYPES or event_version != "1":
+        try:
+            receipt, claimed = await claim_webhook_delivery(
+                db,
+                platform=Platform.KICK,
+                delivery_id=event_id,
+                event_type=event_type,
+                raw_body=body,
+            )
+            if claimed and receipt is not None:
+                await finish_webhook_delivery(
+                    db,
+                    receipt.id,
+                    succeeded=False,
+                    ignored=True,
+                )
+        except ValueError:
+            return Response(status_code=409)
+        except Exception as exc:
+            logger.error(
+                "kick_webhook_receipt_failed",
+                event_id=event_id,
+                error_type=type(exc).__name__,
+            )
+            return Response(status_code=503)
         logger.warning(
             "kick_webhook_unsupported_event",
             event_id=event_id,
