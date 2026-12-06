@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, AlertTriangle, CheckCircle2, ChevronRight, ClipboardList,
-  FileText, Fingerprint, Plus, RefreshCw, ShieldCheck, UserRound,
+  FileText, Fingerprint, Plus, RefreshCw, ShieldCheck,
 } from "lucide-react";
 import { api, IncidentCaseRow, IncidentCaseState } from "@/lib/api";
 import { useApiToken } from "@/stores/authStore";
