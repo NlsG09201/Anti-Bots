@@ -86,3 +86,30 @@ Acceptance:
 ## Definition of done
 
 Phase 6 is ready for review when explainable findings, audited analyst feedback, tenant-safe correlation, scenario evaluation and the investigation workflow are implemented with passing tests. Detection remains advisory, evidence is privacy-minimized, and all moderation actions require explicit authorization.
+
+## Implementation progress (2026-12-06)
+
+First backend increment committed on `phase6/threat-intelligence-detection-quality`:
+
+- Added `backend/app/services/streaming_findings.py`, a pure versioned finding builder that wraps the existing Phase 2 `score_streaming_event` output. It does not create or activate a second scorer.
+- Findings carry a stable identifier, schema/scorer versions, bounded observation window, risk/severity/classification, per-signal contribution, source provenance and explicit heuristic-not-calibrated confidence metadata.
+- Evidence summaries expose aggregate match counts only; raw usernames, URLs and chat text are not included in the finding envelope.
+- `POST /api/v1/streaming-defense/analyze` now returns the explainable finding and stores the minimized finding envelope in new Attack evidence instead of copying raw matched usernames and malicious URLs into that new record.
+- Added deterministic and privacy-minimization tests, plus bounds and advisory-only assertions.
+
+### Not implemented yet
+
+- Analyst feedback endpoints and append-only review audit workflow.
+- Expiring tenant-scoped suppressions.
+- Bounded campaign correlation and idempotent jobs.
+- Versioned scenario corpus, shadow evaluation and threshold promotion/rollback.
+- Investigation UI and role-specific workflows.
+- Tenant quotas for Phase 6 resource consumption.
+
+### Important limitations
+
+- This increment does not migrate or rewrite historical Attack evidence; old records may retain their existing evidence format.
+- Existing live event worker paths still need the same finding envelope and privacy review.
+- Confidence is explicitly heuristic and is not calibrated accuracy.
+- No new database table, migration, external feed subscription, cross-tenant sharing, merge or production deployment was performed.
+- CI must run and pass before this increment can be considered validated. Phase 4 security and Phase 5 entitlement gates remain unresolved.
