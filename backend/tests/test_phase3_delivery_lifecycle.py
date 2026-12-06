@@ -239,3 +239,25 @@ async def test_webhook_delivery_history_is_tenant_scoped(client: AsyncClient, db
     assert [item["id"] for item in payload["items"]] == [str(own.id)]
     assert payload["items"][0]["platform"] == "twitch"
     assert "payload_sha256" not in payload["items"][0]
+
+
+@pytest.mark.asyncio
+async def test_webhook_delivery_moves_to_dead_letter_after_ten_attempts(db_session):
+    kwargs = {
+        "platform": Platform.KICK,
+        "delivery_id": "01ARZ3NDEKTSV4RRFFQ69G5FAW",
+        "event_type": "chat.message.sent",
+        "raw_body": b'{"content":"retry-limit"}',
+    }
+    for attempt in range(10):
+        receipt, claimed = await claim_webhook_delivery(db_session, **kwargs)
+        assert claimed is True
+        assert receipt.attempts == attempt + 1
+        await finish_webhook_delivery(
+            db_session, receipt.id, succeeded=False, error_code="TemporaryError"
+        )
+
+    dead_letter, claimed = await claim_webhook_delivery(db_session, **kwargs)
+    assert claimed is False
+    assert dead_letter.status == "dead_letter"
+    assert dead_letter.attempts == 10
