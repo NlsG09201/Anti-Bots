@@ -168,3 +168,22 @@ def test_malformed_numeric_input_does_not_crash(bad):
     })
     assert 0 <= result["risk_score"] <= 100
     assert result["automatic_ban_allowed"] is False
+
+
+@pytest.mark.parametrize("bad", [float("inf"), float("-inf")])
+def test_infinite_ratio_input_is_treated_as_missing(bad):
+    result = score_streaming_event({
+        "messages_last_minute": 100,
+        "duplicate_message_ratio": bad,
+    })
+    assert result["risk_score"] == 0
+    assert result["classification"] == "insufficient_evidence"
+    assert result["automatic_ban_allowed"] is False
+
+
+@pytest.mark.parametrize("known, malicious", [(-1, 0), (0, -1), ("invalid", 0), (0, "invalid")])
+def test_invalid_external_match_counts_cannot_change_risk(known, malicious):
+    result = score_streaming_event({}, known_bot_count=known, malicious_link_count=malicious)
+    assert result["risk_score"] == 0
+    assert result["signals"] == []
+    assert result["classification"] == "insufficient_evidence"
