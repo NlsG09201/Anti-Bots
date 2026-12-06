@@ -1,4 +1,4 @@
-"""Tenant-scoped streaming threat detection and verified moderation actions."""
+""""Tenant-scoped streaming threat detection and verified moderation actions."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -21,6 +21,7 @@ from app.services.streaming_defense import (
     count_known_accounts, count_malicious_links, score_streaming_event,
     sync_public_feeds,
 )
+from app.services.streaming_findings import build_explainable_finding
 from app.services.platforms.oauth_tokens import get_stream_access_token
 
 router = APIRouter(prefix="/streaming-defense", tags=["Streaming Defense"])
@@ -90,11 +91,21 @@ async def analyze_event(body: AnalyzeRequest, current_user: AnalystUser, db: Asy
     malicious_count, malicious_matches = await count_malicious_links(db, body.links)
     sample = body.model_dump()
     assessment = score_streaming_event(sample, known_count, malicious_count)
-    assessment["known_account_matches"] = known_matches
-    assessment["malicious_link_matches"] = malicious_matches
+    assessment["known_account_match_count"] = len(known_matches)
+    assessment["malicious_link_match_count"] = len(malicious_matches)
     assessment["stream_id"] = str(stream.id)
     assessment["platform"] = stream.platform.value
     assessment["event_type"] = body.event_type
+    finding = build_explainable_finding(
+        tenant_id=current_user.tenant_id,
+        stream_id=stream.id,
+        platform=stream.platform.value,
+        event_type=body.event_type,
+        assessment=assessment,
+        known_account_matches=known_matches,
+        malicious_link_matches=malicious_matches,
+    )
+    assessment["finding"] = finding
 
     if assessment["risk_score"] >= 35:
         type_map = {
@@ -115,10 +126,8 @@ async def analyze_event(body: AnalyzeRequest, current_user: AnalystUser, db: Asy
             affected_users=len(set(body.usernames)),
             correlation_id=f"stream-defense:{stream.id}:{body.event_type}:{int(datetime.now(timezone.utc).timestamp())}",
             evidence={
-                "assessment": assessment,
-                "sample": body.model_dump(exclude={"usernames", "links"}),
-                "known_accounts": known_matches,
-                "malicious_links": malicious_matches,
+                "finding": finding,
+                "sample": body.model_dump(exclude={"usernames", "links", "evidence"}),
                 "source": "streaming_defense_engine",
             },
             mitigation_action=MitigationAction.NONE,
@@ -232,3 +241,4 @@ async def mitigate_attack(attack_id: UUID, body: MitigateRequest, current_user: 
     await db.commit()
     return {"executed": True, "platform": stream.platform.value, "action": body.action,
             "target_user_id": target_id, "provider_accepted": True, "attack_id": str(attack.id)}
+"
