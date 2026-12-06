@@ -58,7 +58,7 @@ export function Sidebar({ mobileOpen = false, onClose }: { mobileOpen?: boolean;
     <>
       {mobileOpen && <button type="button" aria-label="Cerrar menú" onClick={onClose} className="fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm md:hidden" />}
       <aside id="primary-navigation" className={clsx(
-        "fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(19rem,88vw)] -translate-x-full flex-col border-r border-cyber-border bg-cyber-surface shadow-2xl transition-transform duration-200 md:sticky md:top-0 md:z-20 md:h-screen md:w-64 md:translate-x-0 md:shadow-none",
+        "fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(19rem,88vw)] -translate-x-full flex-col border-r border-cyber-border bg-cyber-surface shadow-2xl transition-transform duration-200 md:fixed md:inset-y-0 md:left-0 md:z-20 md:h-screen md:w-64 md:translate-x-0 md:shadow-none",
         mobileOpen && "translate-x-0",
       )}>
         <div className="flex h-[4.5rem] shrink-0 items-center justify-between border-b border-cyber-border px-5">
