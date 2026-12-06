@@ -1186,6 +1186,16 @@ export const api = {
         body: JSON.stringify({ is_active: isActive }),
       }, token),
   },
+  enterprise: {
+    subscriptionStatus: (token: ApiAuthToken) =>
+      request<{
+        plan: string;
+        billing_provider: string;
+        status: string;
+        activation_required: boolean;
+        limitations: string[];
+      }>("/api/v1/enterprise/subscription/status", {}, token),
+  },
   threatIntel: {
     analyze: (token: ApiAuthToken, ip: string, forceRefresh = false) =>
       request<ThreatIntelReport>(

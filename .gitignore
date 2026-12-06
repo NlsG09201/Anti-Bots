@@ -23,3 +23,5 @@ host-keys.json
 .consent-params-*.json
 infra/main.json
 .cosmosdb-migration/
+
+.fake
