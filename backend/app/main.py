@@ -539,6 +539,9 @@ VERCEL_CORS_ORIGINS = [
 app = CORSMiddleware(
     app=app,
     allow_origins=list(dict.fromkeys([*settings.cors_origins_list, *VERCEL_CORS_ORIGINS])),
+    # Vercel generates a unique hostname for each deployment preview.
+    # Restrict the wildcard to this app's Vercel project name.
+    allow_origin_regex=r"^https://anti-bots(?:-[a-z0-9-]+)?\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Stream-Key"],
