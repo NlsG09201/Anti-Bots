@@ -114,19 +114,40 @@ async def sync_public_feeds(db: AsyncSession) -> dict[str, Any]:
     return report
 
 
+def _safe_int(value: Any) -> int:
+    """Coerce untrusted event data to a non-negative int; bad input becomes 0."""
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError):
+        return 0
+    if number != number or number in (float("inf"), float("-inf")):
+        return 0
+    return max(0, int(number))
+
+
+def _safe_ratio(value: Any) -> float:
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if number != number:
+        return 0.0
+    return min(1.0, max(0.0, number))
+
+
 def score_streaming_event(sample: dict[str, Any], known_bot_count: int = 0,
                           malicious_link_count: int = 0) -> dict[str, Any]:
     """Explainable 0-100 heuristic score; never labels a viewer from one weak signal."""
     score = 0.0
     signals: list[dict[str, Any]] = []
-    viewers = max(0, int(sample.get("viewer_count") or 0))
-    baseline = max(0, int(sample.get("viewer_baseline") or 0))
-    follows = max(0, int(sample.get("follows_last_minute") or 0))
-    raid_joiners = max(0, int(sample.get("raid_joiners") or 0))
-    chatters = max(0, int(sample.get("unique_chatters_last_minute") or 0))
-    messages = max(0, int(sample.get("messages_last_minute") or 0))
-    duplicate_ratio = min(1.0, max(0.0, float(sample.get("duplicate_message_ratio") or 0)))
-    synchronized = max(0, int(sample.get("synchronized_accounts") or 0))
+    viewers = _safe_int(sample.get("viewer_count"))
+    baseline = _safe_int(sample.get("viewer_baseline"))
+    follows = _safe_int(sample.get("follows_last_minute"))
+    raid_joiners = _safe_int(sample.get("raid_joiners"))
+    chatters = _safe_int(sample.get("unique_chatters_last_minute"))
+    messages = _safe_int(sample.get("messages_last_minute"))
+    duplicate_ratio = _safe_ratio(sample.get("duplicate_message_ratio"))
+    synchronized = _safe_int(sample.get("synchronized_accounts"))
 
     if baseline >= 20 and viewers >= 50:
         spike = (viewers - baseline) / max(1, baseline)
@@ -136,7 +157,9 @@ def score_streaming_event(sample: dict[str, Any], known_bot_count: int = 0,
         elif spike >= 1.5 and viewers - baseline >= 50:
             score += 14
             signals.append({"code": "viewer_spike_moderate", "weight": 14, "detail": "Aumento de audiencia inusual"})
-        if viewers / max(chatters, 1) >= 25 and viewers - baseline >= 50:
+        # Lurker-heavy channels are normal; the ratio only matters alongside a
+        # real audience jump (at least a doubling), never on modest growth.
+        if spike >= 1.0 and viewers / max(chatters, 1) >= 25 and viewers - baseline >= 50:
             score += 12
             signals.append({"code": "viewer_chat_imbalance", "weight": 12, "detail": "Relación viewers/chat muy superior a la referencia"})
     if follows >= 30:
@@ -147,8 +170,10 @@ def score_streaming_event(sample: dict[str, Any], known_bot_count: int = 0,
         score += 22
         signals.append({"code": "coordinated_raid", "weight": 22, "detail": f"{raid_joiners} entradas y {synchronized} cuentas sincronizadas"})
     if messages >= 20 and duplicate_ratio >= 0.6:
-        score += 22
-        signals.append({"code": "chat_spam_burst", "weight": 22, "detail": f"{duplicate_ratio:.0%} de mensajes duplicados"})
+        # Base 22, up to +13 as duplication and volume grow.
+        weight = round(22 + min(8.0, (duplicate_ratio - 0.6) / 0.4 * 8) + min(5.0, messages / 20), 1)
+        score += weight
+        signals.append({"code": "chat_spam_burst", "weight": weight, "detail": f"{duplicate_ratio:.0%} de mensajes duplicados"})
     if known_bot_count:
         weight = min(35, known_bot_count * 7)
         score += weight
@@ -157,6 +182,10 @@ def score_streaming_event(sample: dict[str, Any], known_bot_count: int = 0,
         weight = min(30, malicious_link_count * 15)
         score += weight
         signals.append({"code": "malicious_links", "weight": weight, "detail": f"{malicious_link_count} enlaces coinciden con feeds públicos"})
+    # Independent signals that agree are stronger than any one alone.
+    if len(signals) >= 3:
+        score += 10
+        signals.append({"code": "corroboration", "weight": 10, "detail": f"{len(signals)} señales independientes coinciden"})
     score = round(min(100.0, score), 1)
     category = "coordinated" if any(s["code"] == "coordinated_raid" for s in signals) else (
         "spam" if any(s["code"] in ("chat_spam_burst", "malicious_links") for s in signals) else (
