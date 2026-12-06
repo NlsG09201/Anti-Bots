@@ -463,7 +463,61 @@ export async function bootstrapAuthSession(): Promise<string | null> {
   return bootstrapInFlight;
 }
 
+
+export type IncidentCaseState = "new" | "triaged" | "investigating" | "contained" | "resolved" | "false_positive" | "closed";
+export interface IncidentCaseRow {
+  id: string; stream_id: string; channel?: string; platform: string;
+  state: IncidentCaseState; severity: number; confidence: number;
+  created_at: string; resolved_at?: string | null;
+}
+export interface IncidentCaseDetail extends IncidentCaseRow {
+  correlation_id: string; attack_ids: string[]; alert_ids: string[];
+  assignee_id?: string | null; queue?: string | null;
+}
+export interface IncidentCaseAssignee { id: string; username: string; email: string; role: string; }
+export interface IncidentCaseEvent {
+  id: string; type: string; created_at: string; actor_id?: string | null;
+  details: Record<string, unknown>;
+}
+
 export const api = {
+  cases: {
+    assignees: (token: ApiAuthToken) => request<{ users: IncidentCaseAssignee[] }>("/api/v1/cases/directory/assignees", {}, token),
+    list: (token: ApiAuthToken, state?: IncidentCaseState) =>
+      request<{ count: number; cases: IncidentCaseRow[] }>(
+        `/api/v1/cases${state ? `?state=${encodeURIComponent(state)}` : ""}`, {}, token),
+    get: (token: ApiAuthToken, caseId: string) =>
+      request<IncidentCaseDetail>(`/api/v1/cases/${caseId}`, {}, token),
+    create: (token: ApiAuthToken, body: { stream_id: string; correlation_id: string; severity: number; confidence: number; attack_ids?: string[]; alert_ids?: string[] }) =>
+      request<{ id: string; created: boolean; state: IncidentCaseState }>(
+        "/api/v1/cases", { method: "POST", body: JSON.stringify(body) }, token),
+    changeState: (token: ApiAuthToken, caseId: string, state: IncidentCaseState, reason: string) =>
+      request<{ id: string; state: IncidentCaseState }>(`/api/v1/cases/${caseId}/state`, {
+        method: "PATCH", body: JSON.stringify({ state, reason }),
+      }, token),
+    assign: (token: ApiAuthToken, caseId: string, body: { assignee_id?: string | null; queue?: string | null }) =>
+      request<{ id: string; assigned: boolean }>(`/api/v1/cases/${caseId}/assignment`, {
+        method: "PATCH", body: JSON.stringify(body),
+      }, token),
+    addNote: (token: ApiAuthToken, caseId: string, body: string, customerVisible = false) =>
+      request<{ created: boolean }>(`/api/v1/cases/${caseId}/notes`, {
+        method: "POST", body: JSON.stringify({ body, customer_visible: customerVisible }),
+      }, token),
+    addEvidence: (token: ApiAuthToken, caseId: string, evidence: { source: string; reference: string; description: string }) =>
+      request<{ created: boolean; sha256: string }>(`/api/v1/cases/${caseId}/evidence`, {
+        method: "POST", body: JSON.stringify(evidence),
+      }, token),
+    timeline: (token: ApiAuthToken, caseId: string) =>
+      request<{ case_id: string; events: IncidentCaseEvent[] }>(`/api/v1/cases/${caseId}/timeline`, {}, token),
+    recommendations: (token: ApiAuthToken, caseId: string) =>
+      request<{ case_id: string; advisory_only: boolean; automatic_moderation: boolean; recommendations: { id: string; title: string; description: string; risk: string; requires_human_approval: boolean; executable: boolean }[] }>(`/api/v1/cases/${caseId}/recommendations`, {}, token),
+    decide: (token: ApiAuthToken, caseId: string, recommendation_id: string, decision: "approved" | "rejected", reason: string) =>
+      request<{ recorded: boolean; executed: boolean; message: string }>(`/api/v1/cases/${caseId}/response-decisions`, {
+        method: "POST", body: JSON.stringify({ recommendation_id, decision, reason }),
+      }, token),
+    report: (token: ApiAuthToken, caseId: string) =>
+      request<Record<string, unknown>>(`/api/v1/cases/${caseId}/report`, {}, token),
+  },
   auth: {
     login: async (email: string, password: string) => {
       const data = await request<{
