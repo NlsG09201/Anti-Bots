@@ -47,13 +47,13 @@ export default function SocDashboardPage() {
         <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-cyber-accent">
-              <Shield size={15} /> Resumen de seguridad
+              <Shield size={15} /> Security overview
             </div>
             <h1 className="text-2xl font-semibold tracking-tight text-cyber-text md:text-3xl">
-              Tu centro de seguridad en vivo
+              Your live security center
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-cyber-muted">
-              Revisa la actividad de tus canales, las señales de amenaza y las alertas de moderación. Las métricas muestran los datos disponibles de tus canales conectados.
+              Review channel activity, threat signals, and moderation alerts. Metrics reflect the data currently available from your connected channels.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -64,11 +64,11 @@ export default function SocDashboardPage() {
                   connected ? "bg-cyber-accent animate-pulse" : "bg-cyber-muted",
                 )}
               />
-              {connected ? "Actividad en vivo" : "Reconectando"}
+              {connected ? "Live activity" : "Reconectando"}
             </Badge>
             <Badge variant="info">
               <Activity size={12} className="mr-1 inline" />
-              {displayStats?.active_attacks ?? 0} ataques activos
+              {displayStats?.active_attacks ?? 0} active attacks
             </Badge>
           </div>
         </div>
@@ -92,7 +92,7 @@ export default function SocDashboardPage() {
         <div className="xl:col-span-8 space-y-6">
           <div className="rounded-xl border border-cyber-border/80 bg-cyber-surface/40 p-4 backdrop-blur-sm">
             <p className="text-xs uppercase tracking-widest text-cyber-muted mb-3 px-1">
-              Mapa global de amenazas
+              Global threat map
             </p>
             <AttackMap threats={mapThreats} />
           </div>
