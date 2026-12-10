@@ -64,20 +64,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (!authReady) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-cyber-bg text-sm text-cyber-muted" role="status" aria-live="polite">
-        Restaurando tu sesión…
+        Restoring your session…
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen bg-cyber-bg">
+    <div className="app-shell flex min-h-screen bg-cyber-bg">
       <Sidebar mobileOpen={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-[4.5rem] shrink-0 items-center justify-between border-b border-cyber-border bg-cyber-bg/90 px-4 backdrop-blur-xl sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              aria-label="Abrir navegación principal"
+              aria-label="Open main navigation"
               aria-controls="primary-navigation"
               aria-expanded={mobileNavOpen}
               onClick={() => setMobileNavOpen(true)}
@@ -87,19 +87,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </button>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-cyber-text">{getDashboardPageTitle(pathname)}</p>
-              <p className="hidden text-[11px] text-cyber-muted sm:block">Centro de seguridad en vivo</p>
+              <p className="hidden text-[11px] text-cyber-muted sm:block">Live security operations center</p>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <ThemeToggle />
             <span className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-cyber-border bg-cyber-surface px-2.5 text-xs font-medium text-cyber-muted sm:px-3" role="status" aria-live="polite">
               {connected ? <Wifi size={14} className="text-cyber-accent" /> : <WifiOff size={14} />}
-              <span className="hidden sm:inline">{connected ? "Actualización en vivo" : "Reconectando"}</span>
-              <span className="sm:hidden">{connected ? "En vivo" : "Sin conexión"}</span>
+              <span className="hidden sm:inline">{connected ? "Live updates" : "Reconnecting"}</span>
+              <span className="sm:hidden">{connected ? "Live" : "Offline"}</span>
             </span>
           </div>
         </header>
-        <main id="main-content" className="w-full flex-1 p-4 sm:p-6 xl:p-8">
+        <a href="#main-content" className="sr-only z-50 rounded-md bg-cyber-surface px-4 py-2 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+        <main id="main-content" tabIndex={-1} className="w-full min-w-0 flex-1 p-3 sm:p-6 xl:p-8">
           <div className="mx-auto w-full max-w-[1600px]">{children}</div>
         </main>
       </div>
