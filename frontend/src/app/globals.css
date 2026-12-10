@@ -61,3 +61,43 @@ button,a,input,select,textarea{ -webkit-tap-highlight-color:transparent }
 .glass-panel{background:rgb(var(--cyber-surface-rgb)/.78);backdrop-filter:blur(18px)}
 @keyframes scan{from{transform:translateY(-100%)}to{transform:translateY(100vh)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Shared enterprise UI foundation */
+:root {
+  --ui-radius-card: 1.125rem;
+  --ui-radius-control: .75rem;
+  --ui-shadow-card: 0 12px 32px rgb(0 0 0 / .12);
+  --ui-content-gutter: clamp(.875rem, 2.2vw, 2rem);
+}
+html, body { width: 100%; overflow-x: clip; }
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+button, a, input, select, textarea { touch-action: manipulation; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+a:not([class]) { color: var(--cyber-accent); text-underline-offset: .2em; }
+:where(h1,h2,h3,h4) { text-wrap: balance; }
+:where(p,li,td,th) { overflow-wrap: anywhere; }
+:where(table) { max-width: 100%; }
+:where(input,select,textarea) { min-width: 0; }
+:where(button,a) { -webkit-tap-highlight-color: transparent; }
+.app-shell { isolation: isolate; }
+.app-shell > div { min-width: 0; }
+.app-shell header { border-color: rgb(var(--cyber-border-rgb) / .78); }
+.cyber-card, .cyber-card-glow { border-radius: var(--ui-radius-card); box-shadow: var(--ui-shadow-card); }
+.cyber-btn, .cyber-input { border-radius: var(--ui-radius-control); }
+.cyber-btn:focus-visible, .cyber-input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid rgb(var(--cyber-accent-rgb) / .95);
+  outline-offset: 2px;
+}
+.cyber-btn:disabled { transform: none; filter: saturate(.55); opacity: .58; }
+::selection { color: var(--cyber-text); background: rgb(var(--cyber-accent-rgb) / .28); }
+@media (max-width: 640px) {
+  .app-shell main { padding-inline: .875rem; }
+  .cyber-card-glow { padding: 1rem; }
+  .app-shell header { padding-inline: .875rem; }
+  :where(table) { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
