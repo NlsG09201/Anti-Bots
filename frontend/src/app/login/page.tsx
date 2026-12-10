@@ -36,13 +36,13 @@ function LoginForm() {
         if (cancelled) return;
         if (!token) {
           if (isApiTemporarilyUnavailable()) {
-            setError("El servidor está temporalmente ocupado. Espera unos segundos antes de iniciar sesión.");
+            setError("The server is temporarily busy. Please wait a few seconds before signing in.");
           }
           return;
         }
         setTokens(token);
         if (isApiTemporarilyUnavailable()) {
-          setError("El servidor está temporalmente ocupado. Tu sesión se conservará y puedes reintentar pronto.");
+          setError("The server is temporarily busy. Your session will be preserved; please try again shortly.");
           return;
         }
         const user = await api.auth.me(token);
@@ -51,7 +51,7 @@ function LoginForm() {
         router.replace("/dashboard");
       } catch (err: unknown) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo validar la sesión con el servidor.");
+          setError(err instanceof Error ? err.message : "Your session could not be validated with the server.");
         }
       }
     })();
@@ -111,10 +111,10 @@ function LoginForm() {
     } catch (err: unknown) {
       if (err instanceof TypeError) {
         setError(
-          "No se puede conectar con la API de Vercel. Comprueba que el backend anti-bots-api esté desplegado y que sus variables de entorno y base de datos estén configuradas.",
+          "Unable to connect to the API. Check that the backend is deployed and its environment variables and database are configured.",
         );
       } else {
-        setError(err instanceof Error ? err.message : "Error de autenticación");
+        setError(err instanceof Error ? err.message : "Authentication error");
       }
     } finally {
       setLoading(false);
@@ -122,10 +122,10 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center grid-pattern relative overflow-hidden">
+    <div className="relative flex min-h-[100svh] items-center justify-center overflow-hidden grid-pattern px-3 py-10 sm:px-6">
       <div className="scan-line absolute inset-0 pointer-events-none opacity-50" />
 
-      <div className="w-full max-w-md px-4 relative z-10">
+      <div className="relative z-10 w-full max-w-md px-4">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-gradient-to-br from-cyber-accent/20 to-cyber-info/10 border border-cyber-accent/30 mb-5 logo-pulse">
             <Shield className="w-10 h-10 text-cyber-accent" strokeWidth={1.5} />
@@ -135,11 +135,11 @@ function LoginForm() {
           </h1>
           <p className="text-cyber-muted mt-2 flex items-center justify-center gap-2 text-sm">
             <Zap size={14} className="text-cyber-accent" />
-            {mfaStep ? "Verificación en dos pasos" : "Protección anti-bot para streamers"}
+            {mfaStep ? "Two-step verification" : "Bot protection for streamers"}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="cyber-card-glow space-y-4 border-cyber-accent/10">
+        <form onSubmit={handleSubmit} className="cyber-card-glow space-y-4 border-cyber-accent/10 p-5 shadow-2xl shadow-black/20 sm:p-7">
           {displayedError && (
             <div className="p-3 rounded-lg bg-cyber-danger/10 border border-cyber-danger/40 text-red-400 text-sm">
               {displayedError}
@@ -149,9 +149,9 @@ function LoginForm() {
           {mfaStep ? (
             <>
               <p className="text-sm text-cyber-muted text-center">
-                Código de tu app de autenticación
+                Enter the code from your authenticator app
               </p>
-              <label className="sr-only" htmlFor="login-mfa-code">Código de autenticación</label>
+              <label className="sr-only" htmlFor="login-mfa-code">Authentication code</label>
               <input
                 id="login-mfa-code"
                 name="mfa_code"
@@ -169,26 +169,26 @@ function LoginForm() {
                 onClick={() => { setMfaStep(false); setMfaCode(""); setMfaToken(""); }}
                 className="w-full text-sm text-cyber-muted hover:text-cyber-accent"
               >
-                ← Volver al login
+                ← Back to sign in
               </button>
             </>
           ) : (
             <>
               {isRegister && (
                 <>
-                  <label className="sr-only" htmlFor="register-username">Nombre de usuario</label>
+                  <label className="sr-only" htmlFor="register-username">Username</label>
                   <input
                     id="register-username"
                     name="username"
                     type="text"
                     autoComplete="username"
-                    placeholder="Nombre de usuario"
+                    placeholder="Username"
                     value={form.username}
                     onChange={(e) => setForm({ ...form, username: e.target.value })}
                     className="cyber-input"
                     required
                   />
-                  <label className="sr-only" htmlFor="register-tenant-name">Nombre del canal u organización</label>
+                  <label className="sr-only" htmlFor="register-tenant-name">Channel or organization name</label>
                   <input
                     id="register-tenant-name"
                     name="tenant_name"
@@ -203,13 +203,13 @@ function LoginForm() {
                 </>
               )}
 
-              <label className="sr-only" htmlFor="auth-email">Correo electrónico</label>
+              <label className="sr-only" htmlFor="auth-email">Email address</label>
               <input
                 id="auth-email"
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="correo@ejemplo.com"
+                placeholder="name@example.com"
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="cyber-input"
@@ -217,13 +217,13 @@ function LoginForm() {
               />
 
               <div className="relative">
-                <label className="sr-only" htmlFor="auth-password">Contraseña</label>
+                <label className="sr-only" htmlFor="auth-password">Password</label>
                 <input
                   id="auth-password"
                   name="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete={isRegister ? "new-password" : "current-password"}
-                  placeholder={isRegister ? "Contraseña (mín. 12 caracteres)" : "Contraseña"}
+                  placeholder={isRegister ? "Password (at least 12 characters)" : "Password"}
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   className="cyber-input pr-12"
@@ -244,7 +244,7 @@ function LoginForm() {
                 onClick={() => setIsRegister(!isRegister)}
                 className="w-full text-sm text-cyber-muted hover:text-cyber-accent transition-colors"
               >
-                {isRegister ? "¿Ya tienes cuenta? Iniciar sesión" : "¿Nuevo streamer? Crear cuenta gratis"}
+                {isRegister ? "Already have an account? Sign in" : "New streamer? Create a free account"}
               </button>
             </>
           )}
@@ -254,7 +254,7 @@ function LoginForm() {
             disabled={loading || (mfaStep && mfaCode.length !== 6)}
             className="w-full cyber-btn-primary py-3.5 text-base disabled:opacity-50 disabled:shadow-none"
           >
-            {loading ? "Procesando..." : mfaStep ? "Verificar" : isRegister ? "Crear cuenta" : "Entrar al panel"}
+            {loading ? "Processing..." : mfaStep ? "Verify" : isRegister ? "Create account" : "Open dashboard"}
           </button>
         </form>
 
@@ -268,7 +268,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<p className="text-cyber-muted p-8">Cargando...</p>}>
+    <Suspense fallback={<p className="text-cyber-muted p-8">Loading...</p>}>
       <LoginForm />
     </Suspense>
   );
