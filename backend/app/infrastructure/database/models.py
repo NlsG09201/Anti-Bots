@@ -524,6 +524,91 @@ class ThreatAnalyticsDaily(UUIDMixin, Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class SecurityAsset(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "security_assets"
+    __table_args__ = (
+        Index("ix_security_assets_tenant_type", "tenant_id", "asset_type"),
+        Index("ix_security_assets_tenant_risk", "tenant_id", "risk_score"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    asset_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    identifier: Mapped[str] = mapped_column(String(255), nullable=False)
+    owner: Mapped[Optional[str]] = mapped_column(String(255))
+    criticality: Mapped[str] = mapped_column(String(20), default="medium")
+    risk_score: Mapped[float] = mapped_column(Float, default=0.0)
+    status: Mapped[str] = mapped_column(String(20), default="unknown")
+    metadata_json: Mapped[dict] = mapped_column("metadata", JsonType, default=dict)
+    last_observed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class IdentityRiskProfile(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "identity_risk_profiles"
+    __table_args__ = (
+        Index("ix_identity_risk_tenant_identity", "tenant_id", "external_identity"),
+        Index("ix_identity_risk_tenant_score", "tenant_id", "risk_score"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False)
+    external_identity: Mapped[str] = mapped_column(String(255), nullable=False)
+    display_name: Mapped[Optional[str]] = mapped_column(String(255))
+    risk_score: Mapped[float] = mapped_column(Float, default=0.0)
+    risk_factors: Mapped[list] = mapped_column(JsonType, default=list)
+    investigation_status: Mapped[str] = mapped_column(String(30), default="open")
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    metadata_json: Mapped[dict] = mapped_column("metadata", JsonType, default=dict)
+
+
+class ForensicCase(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "forensic_cases"
+    __table_args__ = (
+        Index("ix_forensic_cases_tenant_status", "tenant_id", "status"),
+        Index("ix_forensic_cases_tenant_created", "tenant_id", "created_at"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(30), default="open")
+    severity: Mapped[str] = mapped_column(String(20), default="medium")
+    conclusions: Mapped[Optional[str]] = mapped_column(Text)
+    recommendations: Mapped[Optional[str]] = mapped_column(Text)
+    metadata_json: Mapped[dict] = mapped_column("metadata", JsonType, default=dict)
+
+
+class ForensicEvidence(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "forensic_evidence"
+    __table_args__ = (
+        Index("ix_forensic_evidence_case", "case_id"),
+        Index("ix_forensic_evidence_hash", "sha256"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False)
+    case_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("forensic_cases.id"), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    source: Mapped[str] = mapped_column(String(255), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    collected_by: Mapped[str] = mapped_column(String(255), nullable=False)
+    chain_of_custody: Mapped[list] = mapped_column(JsonType, default=list)
+    metadata_json: Mapped[dict] = mapped_column("metadata", JsonType, default=dict)
+
+
+class InvestigationAction(UUIDMixin, TimestampMixin, Base):
+    __tablename__ = "investigation_actions"
+    __table_args__ = (
+        Index("ix_investigation_actions_tenant_case", "tenant_id", "case_id"),
+    )
+
+    tenant_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False)
+    case_id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), ForeignKey("forensic_cases.id"), nullable=False)
+    action_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    performed_by: Mapped[str] = mapped_column(String(255), nullable=False)
+    evidence: Mapped[dict] = mapped_column(JsonType, default=dict)
+
+
 class KnownBotAccount(Base):
     """Global, source-attributed registry of known bot accounts."""
 

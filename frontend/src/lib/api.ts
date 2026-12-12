@@ -1311,6 +1311,44 @@ export const api = {
       );
     },
   },
+  cyberguard: {
+    assets: (token: ApiAuthToken, assetType?: string) =>
+      request<{ count: number; assets: Array<Record<string, unknown>> }>(
+        `/api/v1/cyberguard/assets${assetType ? `?asset_type=${encodeURIComponent(assetType)}` : ""}`,
+        {},
+        token,
+      ),
+    createAsset: (token: ApiAuthToken, body: Record<string, unknown>) =>
+      request<{ id: string; name: string; risk_score: number }>(
+        "/api/v1/cyberguard/assets",
+        { method: "POST", body: JSON.stringify(body) },
+        token,
+      ),
+    identities: (token: ApiAuthToken, status?: string) =>
+      request<{ count: number; identities: Array<Record<string, unknown>> }>(
+        `/api/v1/cyberguard/identities${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+        {},
+        token,
+      ),
+    createIdentity: (token: ApiAuthToken, body: Record<string, unknown>) =>
+      request<{ id: string; risk_score: number; risk_factors: string[] }>(
+        "/api/v1/cyberguard/identities",
+        { method: "POST", body: JSON.stringify(body) },
+        token,
+      ),
+    cases: (token: ApiAuthToken) =>
+      request<{ count: number; cases: Array<Record<string, unknown>> }>(
+        "/api/v1/cyberguard/cases",
+        {},
+        token,
+      ),
+    createCase: (token: ApiAuthToken, body: Record<string, unknown>) =>
+      request<{ id: string; title: string; status: string }>(
+        "/api/v1/cyberguard/cases",
+        { method: "POST", body: JSON.stringify(body) },
+        token,
+      ),
+  },
   twitch: {
     chatBotSettings: (token: ApiAuthToken, streamId: string) =>
       request<TwitchChatBotSettings>(`/api/v1/twitch/chat-bot/${streamId}`, {}, token),

@@ -43,3 +43,5 @@ business-intelligence/terraform-gcp/*.tfvars
 business-intelligence/terraform-gcp/.terraform/
 .cursor/
 .cosmosdb-migration/
+
+.fake

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity, AlertTriangle, Ban, Binary, Bot, Brain, Calculator, ChevronDown, Code,
   DatabaseZap, Fingerprint, Globe, LayoutDashboard, LogOut, MessageSquare, MonitorPlay, Radio,
-  Radar, Rocket, Settings, Shield, ShieldAlert, Users, X,
+  Radar, Rocket, Settings, Shield, ShieldAlert, Users, X, Boxes,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import clsx from "clsx";
@@ -28,6 +28,7 @@ const navGroups = [
   ]},
   { label: "Threat intelligence", items: [
     { href: "/dashboard/security", label: "Centro SOC", icon: ShieldAlert },
+    { href: "/dashboard/cyberguard", label: "CyberGuard Suite", icon: Boxes },
     { href: "/dashboard/threat-intelligence", label: "Amenazas", icon: Radar },
     { href: "/dashboard/live-intelligence", label: "Inteligencia en vivo", icon: Radio },
     { href: "/dashboard/ai", label: "Analítica de IA", icon: Brain },

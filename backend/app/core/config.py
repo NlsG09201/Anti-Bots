@@ -78,6 +78,13 @@ class Settings(BaseSettings):
     database_max_overflow: int = Field(default=5, ge=0, le=100)
     database_pool_timeout_seconds: int = Field(default=30, ge=1, le=300)
     database_pool_recycle_seconds: int = Field(default=1800, ge=60, le=86400)
+    cosmos_enabled: bool = False
+    cosmos_endpoint: str = ""
+    cosmos_database: str = "Anti-Bots"
+    cosmos_auth_mode: Literal["managed_identity", "credential_chain"] = "managed_identity"
+    cosmos_preferred_regions: str = ""
+    cosmos_max_retry_attempts: int = Field(default=9, ge=0, le=100)
+    cosmos_max_retry_wait_seconds: int = Field(default=30, ge=1, le=300)
     redis_url: str = "redis://:redis_secure_password@localhost:6379/0"
     redis_auth_mode: Literal["password", "managed_identity"] = "password"
     redis_managed_identity_client_id: str = ""

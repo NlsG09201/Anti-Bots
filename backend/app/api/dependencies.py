@@ -86,7 +86,7 @@ async def get_current_user(
         raise HTTPException(
             status_code=503,
             headers={"Retry-After": "5"},
-            detail="El servicio de autenticación no está disponible temporalmente.",
+            detail="Authentication service is temporarily unavailable.",
         ) from exc
     if not user or not user.is_active:
         logger.warning(
